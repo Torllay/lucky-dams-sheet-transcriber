@@ -1,0 +1,2779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>LuckyDam's Music Writer</title>
+<style>
+  :root {
+    --bg-desk: #e5e5e7;
+    --bg-bar: #f7f7f8;
+    --bg-bar2: #efefef;
+    --bg-btn: #ffffff;
+    --bg-btn-hover: #f0f0f3;
+    --bg-btn-active: #dbe8ff;
+    --border-hair: #d1d1d6;
+    --border-strong: #a1a1aa;
+    --text-main: #18181b;
+    --text-muted: #52525b;
+    --accent: #1d4ed8;
+    --accent-soft: #e0ecff;
+    --accent-amber: #b45309;
+    --accent-amber-bg: #fef3c7;
+    --accent-ok: #15803d;
+    --accent-err: #b91c1c;
+    --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-sheet: "Times New Roman", Times, Georgia, serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    background: var(--bg-desk);
+    color: var(--text-main);
+    font-family: var(--font-ui);
+    font-size: 13px;
+    line-height: 1.25;
+    -webkit-font-smoothing: antialiased;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  .app-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    width: 100%;
+    overflow: hidden;
+  }
+
+  button, select {
+    font-family: var(--font-ui);
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text-main);
+    background: var(--bg-btn);
+    border: 1px solid var(--border-hair);
+    border-radius: 7px;
+    padding: 4px 9px;
+    min-height: 36px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    white-space: nowrap;
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+    flex-shrink: 0;
+    transition: background 0.12s, border-color 0.12s, box-shadow 0.12s;
+  }
+  button:hover, select:hover {
+    background: var(--bg-btn-hover);
+    border-color: var(--border-strong);
+  }
+  button:active { background: #e4e4e7; }
+  button.active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: #0f3688;
+    font-weight: 600;
+  }
+  button.active-amber {
+    background: var(--accent-amber-bg);
+    border-color: var(--accent-amber);
+    color: #78350f;
+    font-weight: 600;
+  }
+  button.inspect-on {
+    background: #d97706;
+    border-color: #b45309;
+    color: #ffffff;
+    font-weight: 700;
+  }
+  button.primary {
+    background: #18181b;
+    border-color: #18181b;
+    color: #ffffff;
+    font-weight: 600;
+  }
+  button.primary:hover { background: #27272a; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  select {
+    padding: 4px 7px;
+    background: #fff;
+    font-size: 13px;
+  }
+
+  /* ===== Toolbars ===== */
+  .top-bar {
+    flex: 0 0 auto;
+    background: var(--bg-bar);
+    border-bottom: 1px solid var(--border-hair);
+    padding: 6px 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    z-index: 40;
+  }
+  .brand {
+    font-weight: 800;
+    font-size: 14px;
+    letter-spacing: -0.01em;
+    color: #111;
+    padding-right: 4px;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .sep {
+    width: 1px;
+    height: 24px;
+    background: var(--border-hair);
+    margin: 0 2px;
+    flex-shrink: 0;
+  }
+  .spacer { flex: 1 1 8px; min-width: 8px; }
+  .save-dot {
+    font-size: 11px;
+    color: var(--accent-ok);
+    font-weight: 600;
+    white-space: nowrap;
+    flex-shrink: 0;
+    padding: 0 4px;
+  }
+
+  .upper-bar {
+    flex: 0 0 auto;
+    background: var(--bg-bar2);
+    border-bottom: 1px solid var(--border-hair);
+    padding: 6px 10px;
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    z-index: 35;
+  }
+  .tb-group {
+    display: inline-flex;
+    flex-direction: column;
+    gap: 3px;
+    flex-shrink: 0;
+  }
+  .tb-group-title {
+    font-size: 9.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    padding-left: 2px;
+    line-height: 1;
+  }
+  .tb-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    flex-shrink: 0;
+  }
+  .row-pill {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    background: #e4e4e7;
+    padding: 4px 8px;
+    border-radius: 12px;
+    min-height: 28px;
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .sym-btn {
+    min-width: 36px;
+    height: 36px;
+    padding: 2px 5px;
+  }
+  .sym-btn svg {
+    width: 24px;
+    height: 24px;
+    display: block;
+    color: #18181b;
+  }
+  .chord-btn {
+    min-width: 30px;
+    height: 36px;
+    padding: 2px 6px;
+    font-family: var(--font-sheet);
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .sec-btn {
+    min-width: 30px;
+    height: 36px;
+    padding: 2px 7px;
+    font-family: var(--font-sheet);
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+  .org-btn {
+    min-width: 36px;
+    height: 36px;
+    padding: 2px 4px;
+  }
+  .org-btn svg { width: 22px; height: 22px; display: block; color: #18181b; }
+
+  /* ===== Scrollable Paper Workspace ===== */
+  .workspace {
+    flex: 1 1 auto;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 20px 14px 30px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  #zoom-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+    transform-origin: top center;
+  }
+  .sheet-page {
+    position: relative;
+    width: 794px;
+    height: 1123px;
+    background: #ffffff;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.16), 0 1px 3px rgba(0, 0, 0, 0.12);
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+  .sheet-page svg {
+    display: block;
+    width: 794px;
+    height: 1123px;
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: manipulation;
+  }
+
+  /* Quick Look fallback notice */
+  .quicklook-warn {
+    max-width: 560px;
+    background: #fff8e6;
+    border: 2px solid #d97706;
+    border-radius: 10px;
+    padding: 20px;
+    color: #451a03;
+    font-size: 14px;
+    line-height: 1.5;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.08);
+  }
+  .quicklook-warn h2 { margin: 0 0 8px; font-size: 16px; }
+
+  /* ===== Fixed Bottom Note Writing Toolbar ===== */
+  .bottom-bar {
+    flex: 0 0 auto;
+    background: var(--bg-bar);
+    border-top: 1px solid var(--border-hair);
+    padding: 7px 10px calc(7px + env(safe-area-inset-bottom));
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    z-index: 40;
+  }
+  .dur-btn {
+    min-width: 38px;
+    height: 40px;
+    padding: 2px 4px;
+  }
+  .dur-btn svg { width: 24px; height: 32px; display: block; color: #18181b; }
+  .rest-btn {
+    min-width: 42px;
+    height: 40px;
+    padding: 2px 5px;
+    border-color: var(--border-strong);
+  }
+  .rest-btn svg { width: 24px; height: 32px; display: block; color: #18181b; }
+  .mod-btn {
+    min-width: 36px;
+    height: 40px;
+    padding: 2px 6px;
+    font-family: var(--font-sheet);
+    font-size: 17px;
+    font-weight: 700;
+  }
+  .mod-btn svg { width: 24px; height: 26px; display: block; }
+  .oct-btn {
+    min-width: 34px;
+    height: 40px;
+    padding: 2px 6px;
+    font-weight: 700;
+    font-size: 13.5px;
+  }
+  .note-btn {
+    min-width: 44px;
+    height: 40px;
+    padding: 2px 7px;
+    font-weight: 700;
+    font-size: 14.5px;
+    background: #ffffff;
+    border-color: #a1a1aa;
+  }
+  .note-btn:hover { background: #eef2ff; border-color: var(--accent); }
+  .acc-btn {
+    min-width: 36px;
+    height: 40px;
+    padding: 2px 4px;
+  }
+  .acc-btn svg { width: 20px; height: 28px; display: block; color: #18181b; }
+  .nav-btn {
+    min-width: 36px;
+    height: 40px;
+    padding: 2px 6px;
+    font-size: 15px;
+  }
+  .status-pill {
+    flex-shrink: 0;
+    margin-left: auto;
+    background: #e4e4e7;
+    border-radius: 14px;
+    padding: 6px 11px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #27272a;
+    white-space: nowrap;
+  }
+  .status-pill.modify {
+    background: var(--accent-amber-bg);
+    color: #78350f;
+    border: 1px solid #d97706;
+  }
+
+  /* ===== Tooltip Popup ===== */
+  .tooltip-pop {
+    position: fixed;
+    z-index: 300;
+    max-width: 330px;
+    background: #18181b;
+    color: #f4f4f5;
+    border: 1px solid #52525b;
+    border-radius: 10px;
+    padding: 11px 13px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    font-size: 12.5px;
+    line-height: 1.45;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(4px);
+    transition: opacity 0.14s, transform 0.14s;
+  }
+  .tooltip-pop.open { opacity: 1; transform: translateY(0); }
+  .tooltip-pop.pinned { pointer-events: auto; border-color: #d97706; }
+  .tooltip-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+    font-weight: 700;
+    color: #ffffff;
+  }
+  .tooltip-close {
+    background: transparent;
+    border: none;
+    color: #d4d4d8;
+    font-size: 18px;
+    padding: 0 4px;
+    min-height: auto;
+  }
+
+  /* ===== Modals ===== */
+  .modal-back {
+    position: fixed;
+    inset: 0;
+    z-index: 250;
+    background: rgba(0, 0, 0, 0.45);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .modal-back.open { display: flex; }
+  .modal-box {
+    background: #ffffff;
+    border: 1px solid #d4d4d8;
+    border-radius: 12px;
+    max-width: 440px;
+    width: 100%;
+    padding: 18px 20px;
+    color: #18181b;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
+  }
+  .modal-box h3 { margin: 0 0 10px; font-size: 16px; }
+  .modal-box p { margin: 0 0 14px; color: #3f3f46; font-size: 13.5px; line-height: 1.45; }
+  .modal-label { display: block; font-size: 12px; font-weight: 600; color: #52525b; margin: 8px 0 4px; }
+  .modal-input {
+    width: 100%;
+    padding: 9px 11px;
+    border-radius: 7px;
+    border: 1px solid #a1a1aa;
+    background: #ffffff;
+    color: #111111;
+    font-size: 16px; /* Prevents iPad Safari auto-zoom */
+    margin-bottom: 10px;
+    font-family: var(--font-ui);
+  }
+  .modal-presets { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; }
+  .modal-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+  .btn-danger { color: #b91c1c; border-color: #fca5a5; background: #fef2f2; }
+  .btn-danger:hover { background: #fee2e2; }
+
+  .toast {
+    position: fixed;
+    bottom: 68px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 280;
+    background: #18181b;
+    color: #ffffff;
+    border-radius: 20px;
+    padding: 8px 16px;
+    font-size: 12.5px;
+    font-weight: 500;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s;
+    max-width: 92vw;
+    text-align: center;
+  }
+  .toast.show { opacity: 1; }
+
+  .err-banner {
+    background: #fef2f2;
+    color: #991b1b;
+    border-bottom: 1px solid #fca5a5;
+    padding: 6px 12px;
+    font-size: 12px;
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .err-banner.open { display: flex; }
+
+  /* ===== Print / PDF ===== */
+  @media print {
+    @page { size: A4 portrait; margin: 0; }
+    html, body, .app-shell {
+      height: auto !important;
+      overflow: visible !important;
+      background: #ffffff !important;
+      display: block !important;
+    }
+    .top-bar, .upper-bar, .bottom-bar, .tooltip-pop, .toast, .modal-back, .err-banner, .no-print {
+      display: none !important;
+    }
+    .workspace {
+      padding: 0 !important;
+      margin: 0 !important;
+      overflow: visible !important;
+      display: block !important;
+    }
+    #zoom-inner {
+      transform: none !important;
+      display: block !important;
+      gap: 0 !important;
+    }
+    .sheet-page {
+      width: 210mm !important;
+      height: 297mm !important;
+      box-shadow: none !important;
+      margin: 0 !important;
+      border-radius: 0 !important;
+      page-break-after: always;
+      break-after: page;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .sheet-page:last-child { page-break-after: auto; break-after: auto; }
+    .sheet-page svg { width: 210mm !important; height: 297mm !important; }
+  }
+</style>
+</head>
+<body>
+
+<div id="errBanner" class="err-banner no-print">
+  <span id="errText"></span>
+  <button onclick="document.getElementById('errBanner').className='err-banner no-print'" style="min-height:24px;padding:2px 8px;">×</button>
+</div>
+
+<noscript>
+  <div style="padding:24px;background:#fff8e6;color:#451a03;font-family:sans-serif;">
+    JavaScript is disabled. Please open this file in Microsoft Edge (Windows) or Safari / an HTML viewer app (iPad).
+  </div>
+</noscript>
+
+<div class="app-shell">
+  <!-- ===== 1. TOP UTILITY BAR ===== -->
+  <header class="top-bar no-print">
+    <div class="brand">LuckyDam's Music Writer</div>
+    <div class="sep"></div>
+
+    <button id="btnNew" data-tip="new" data-i18n="btnNew">New</button>
+    <button id="btnOpen" data-tip="open" data-i18n="btnOpen">Open</button>
+    <button id="btnSave" data-tip="save" data-i18n="btnSave">Save</button>
+    <input id="fileInput" type="file" accept=".json,application/json" style="display:none">
+
+    <div class="sep"></div>
+    <button id="btnPlay" data-tip="play" data-i18n="btnPlay">▶ Play</button>
+    <button id="btnUndo" data-tip="undo" aria-label="Undo">↶</button>
+    <button id="btnRedo" data-tip="redo" aria-label="Redo">↷</button>
+
+    <div class="sep"></div>
+    <select id="keySigSelect" data-tip="keySig" aria-label="Key Signature"></select>
+    <select id="timeSigSelect" data-tip="timeSig" aria-label="Time Signature"></select>
+    <button id="btnTempo" data-tip="tempoBtn">♩=120</button>
+
+    <div class="spacer"></div>
+    <span id="saveStatus" class="save-dot" data-i18n="saved">Saved</span>
+    <button id="btnZoomFit" data-tip="zoomFit">Fit</button>
+    <button id="btnZoomOut" data-tip="zoomOut" aria-label="Zoom Out">−</button>
+    <span id="zoomLabel" style="font-size:11.5px;font-weight:600;color:var(--text-muted);min-width:38px;text-align:center;">100%</span>
+    <button id="btnZoomIn" data-tip="zoomIn" aria-label="Zoom In">+</button>
+
+    <div class="sep"></div>
+    <button id="btnLang" data-tip="lang">EN / IT</button>
+    <button id="btnInspect" data-tip="inspect" aria-label="Help Inspect Mode">?</button>
+    <button id="btnXml" class="primary" data-tip="xml" data-i18n="btnXml">MuseScore</button>
+    <button id="btnPdf" class="primary" data-tip="pdf" data-i18n="btnPdf">PDF</button>
+  </header>
+
+  <!-- ===== 2. UPPER "FINISHING TOUCHES" TOOLBAR ===== -->
+  <section class="upper-bar no-print" aria-label="Finishing Touches">
+    <!-- Row & Bars -->
+    <div class="tb-group">
+      <div class="tb-group-title" data-i18n="grpRowBars">Row &amp; Bars</div>
+      <div class="tb-row">
+        <button id="btnAddBar" data-tip="addBar" data-i18n="addBar">+ Bar</button>
+        <button id="btnRemBar" data-tip="remBar" data-i18n="remBar">− Bar</button>
+        <button id="btnAddRow" data-tip="addRow" data-i18n="addRow">+ Row</button>
+        <button id="btnRemRow" data-tip="remRow" data-i18n="remRow">− Row</button>
+        <button id="btnAddPage" data-tip="addPage" data-i18n="addPage">+ Page</button>
+        <button id="btnRemPage" data-tip="remPage" data-i18n="remPage">− Page</button>
+        <span id="rowBarPill" class="row-pill">Row 1: 4 bars</span>
+      </div>
+    </div>
+    <div class="sep"></div>
+
+    <!-- Repetition -->
+    <div class="tb-group">
+      <div class="tb-group-title" data-i18n="grpRepetition">Repetition</div>
+      <div class="tb-row">
+        <button class="sym-btn" data-rep="repeat-start" data-tip="repStart" aria-label="Repeat Start">
+          <svg viewBox="0 0 24 24"><rect x="4" y="3" width="3.4" height="18" fill="currentColor"/><rect x="9" y="3" width="1.2" height="18" fill="currentColor"/><circle cx="14.5" cy="9" r="1.8" fill="currentColor"/><circle cx="14.5" cy="15" r="1.8" fill="currentColor"/></svg>
+        </button>
+        <button class="sym-btn" data-rep="repeat-end" data-tip="repEnd" aria-label="Repeat End">
+          <svg viewBox="0 0 24 24"><circle cx="9.5" cy="9" r="1.8" fill="currentColor"/><circle cx="9.5" cy="15" r="1.8" fill="currentColor"/><rect x="13.8" y="3" width="1.2" height="18" fill="currentColor"/><rect x="16.6" y="3" width="3.4" height="18" fill="currentColor"/></svg>
+        </button>
+        <button class="sym-btn" data-rep="repeat-both" data-tip="repBoth" aria-label="Double Repeat">
+          <svg viewBox="0 0 24 24"><circle cx="4" cy="9" r="1.6" fill="currentColor"/><circle cx="4" cy="15" r="1.6" fill="currentColor"/><rect x="7.5" y="3" width="1.1" height="18" fill="currentColor"/><rect x="10.4" y="3" width="3.2" height="18" fill="currentColor"/><rect x="15.4" y="3" width="1.1" height="18" fill="currentColor"/><circle cx="20" cy="9" r="1.6" fill="currentColor"/><circle cx="20" cy="15" r="1.6" fill="currentColor"/></svg>
+        </button>
+        <button class="sym-btn" data-rep="double" data-tip="barDouble" aria-label="Double Barline">
+          <svg viewBox="0 0 24 24"><rect x="9" y="3" width="1.4" height="18" fill="currentColor"/><rect x="13.6" y="3" width="1.4" height="18" fill="currentColor"/></svg>
+        </button>
+        <button class="sym-btn" data-rep="final" data-tip="barFinal" aria-label="Final Barline">
+          <svg viewBox="0 0 24 24"><rect x="9" y="3" width="1.3" height="18" fill="currentColor"/><rect x="13" y="3" width="3.8" height="18" fill="currentColor"/></svg>
+        </button>
+        <button class="sym-btn" data-stamp="segno" data-tip="segno" aria-label="Segno"></button>
+        <button class="sym-btn" data-stamp="coda" data-tip="coda" aria-label="Coda"></button>
+        <button class="sym-btn" data-volta="1." data-tip="volta1" aria-label="1st Ending">
+          <svg viewBox="0 0 24 24"><path d="M3 17 L3 6 L21 6 L21 17" fill="none" stroke="currentColor" stroke-width="1.6"/><text x="12" y="18" text-anchor="middle" font-size="11.5" font-family="Georgia,serif" fill="currentColor" font-weight="700">1.</text></svg>
+        </button>
+        <button class="sym-btn" data-volta="2." data-tip="volta2" aria-label="2nd Ending">
+          <svg viewBox="0 0 24 24"><path d="M3 17 L3 6 L21 6" fill="none" stroke="currentColor" stroke-width="1.6"/><text x="12" y="18" text-anchor="middle" font-size="11.5" font-family="Georgia,serif" fill="currentColor" font-weight="700">2.</text></svg>
+        </button>
+        <button class="sym-btn" id="btnFermata" data-tip="fermata" aria-label="Fermata"></button>
+        <button id="btnVoltaDec" data-tip="voltaSpan" style="min-width:28px;padding:2px 5px;display:none">◀</button>
+        <button id="btnVoltaInc" data-tip="voltaSpan" style="min-width:28px;padding:2px 5px;display:none">▶</button>
+      </div>
+    </div>
+    <div class="sep"></div>
+
+    <!-- Chords -->
+    <div class="tb-group">
+      <div class="tb-group-title" data-i18n="grpChords">Chords</div>
+      <div class="tb-row">
+        <button class="chord-btn" data-chord-root="C" data-tip="chordRoot">C</button>
+        <button class="chord-btn" data-chord-root="D" data-tip="chordRoot">D</button>
+        <button class="chord-btn" data-chord-root="E" data-tip="chordRoot">E</button>
+        <button class="chord-btn" data-chord-root="F" data-tip="chordRoot">F</button>
+        <button class="chord-btn" data-chord-root="G" data-tip="chordRoot">G</button>
+        <button class="chord-btn" data-chord-root="A" data-tip="chordRoot">A</button>
+        <button class="chord-btn" data-chord-root="B" data-tip="chordRoot">B</button>
+        <button id="btnChordPos" data-tip="chordPos" data-i18n="chordBelow">Below</button>
+        <button id="btnQuickEdit" data-tip="quickEdit" data-i18n="btnEdit">Edit</button>
+      </div>
+    </div>
+    <div class="sep"></div>
+
+    <!-- Organetto (PURE SVG SYMBOLS ONLY) -->
+    <div class="tb-group">
+      <div class="tb-group-title" data-i18n="grpOrganetto">Organetto</div>
+      <div class="tb-row" id="orgGroup"></div>
+    </div>
+    <div class="sep"></div>
+
+    <!-- Sections / Text -->
+    <div class="tb-group">
+      <div class="tb-group-title" data-i18n="grpSections">Sections / Text</div>
+      <div class="tb-row">
+        <button class="sec-btn" data-sec="A" data-tip="secMark">A</button>
+        <button class="sec-btn" data-sec="B" data-tip="secMark">B</button>
+        <button class="sec-btn" data-sec="C" data-tip="secMark">C</button>
+        <button class="sec-btn" data-sec="D" data-tip="secMark">D</button>
+        <button class="sec-btn" data-sec="E" data-tip="secMark">E</button>
+        <button id="btnAddText" data-tip="addText" data-i18n="addText">+ Text</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== SCROLLABLE A4 PAPER WORKSPACE ===== -->
+  <main class="workspace" id="workspace">
+    <div id="zoom-inner">
+      <div id="pages-container">
+        <div class="quicklook-warn">
+          <h2>LuckyDam's Music Writer — Opening on iPad</h2>
+          <p>If you see this message on iPad, <strong>Files Quick Look is blocking JavaScript</strong>. Please open this <code>.html</code> file in an HTML viewer app or Safari instead of tapping it in Quick Look.</p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ===== 3. FIXED BOTTOM NOTE WRITING TOOLBAR ===== -->
+  <footer class="bottom-bar no-print" aria-label="Note Writing Toolbar">
+    <!-- Durations 1/1 to 1/64 -->
+    <div class="tb-row" id="durGroup">
+      <button class="dur-btn" data-dur="whole" data-tip="durWhole" aria-label="Whole"></button>
+      <button class="dur-btn" data-dur="half" data-tip="durHalf" aria-label="Half"></button>
+      <button class="dur-btn active" data-dur="quarter" data-tip="durQuarter" aria-label="Quarter"></button>
+      <button class="dur-btn" data-dur="eighth" data-tip="durEighth" aria-label="Eighth"></button>
+      <button class="dur-btn" data-dur="sixteenth" data-tip="durSixteenth" aria-label="Sixteenth"></button>
+      <button class="dur-btn" data-dur="thirtysecond" data-tip="dur32" aria-label="32nd"></button>
+      <button class="dur-btn" data-dur="sixtyfourth" data-tip="dur64" aria-label="64th"></button>
+    </div>
+    <div class="sep"></div>
+
+    <!-- Single Dynamic Rest + Dot + Tie + Tuplets -->
+    <div class="tb-row">
+      <button class="rest-btn" id="btnRest" data-tip="rest" aria-label="Rest"></button>
+      <button class="mod-btn" id="btnDot" data-tip="dot" aria-label="Dot">•</button>
+      <button class="mod-btn" id="btnTie" data-tip="tie" aria-label="Tie">
+        <svg viewBox="0 0 24 24"><path d="M3 16 Q12 4 21 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>
+      </button>
+      <button class="mod-btn" data-tuplet="3" data-tip="tup3" style="font-style:italic">3</button>
+      <button class="mod-btn" data-tuplet="6" data-tip="tup6" style="font-style:italic">6</button>
+      <button class="mod-btn" data-tuplet="9" data-tip="tup9" style="font-style:italic">9</button>
+    </div>
+    <div class="sep"></div>
+
+    <!-- Octave -->
+    <div class="tb-row">
+      <button class="oct-btn" data-oct="3" data-tip="oct3">3</button>
+      <button class="oct-btn active" data-oct="4" data-tip="oct4">4</button>
+      <button class="oct-btn" data-oct="5" data-tip="oct5">5</button>
+      <button class="oct-btn" data-oct="6" data-tip="oct6">6</button>
+    </div>
+    <div class="sep"></div>
+
+    <!-- Notes -->
+    <div class="tb-row">
+      <button class="note-btn" data-step="C" data-tip="noteBtn">C</button>
+      <button class="note-btn" data-step="D" data-tip="noteBtn">D</button>
+      <button class="note-btn" data-step="E" data-tip="noteBtn">E</button>
+      <button class="note-btn" data-step="F" data-tip="noteBtn">F</button>
+      <button class="note-btn" data-step="G" data-tip="noteBtn">G</button>
+      <button class="note-btn" data-step="A" data-tip="noteBtn">A</button>
+      <button class="note-btn" data-step="B" data-tip="noteBtn">B</button>
+    </div>
+    <div class="sep"></div>
+
+    <!-- Accidentals (next to notes/octaves) -->
+    <div class="tb-row">
+      <button class="acc-btn" data-acc="double-flat" data-tip="accBB" aria-label="Double Flat"></button>
+      <button class="acc-btn" data-acc="flat" data-tip="accB" aria-label="Flat"></button>
+      <button class="acc-btn" data-acc="natural" data-tip="accN" aria-label="Natural"></button>
+      <button class="acc-btn" data-acc="sharp" data-tip="accS" aria-label="Sharp"></button>
+      <button class="acc-btn" data-acc="double-sharp" data-tip="accX" aria-label="Double Sharp"></button>
+    </div>
+    <div class="sep"></div>
+
+    <!-- Nav / Delete -->
+    <div class="tb-row">
+      <button class="nav-btn" id="btnPrev" data-tip="prevNote" aria-label="Previous Note">‹</button>
+      <button class="nav-btn" id="btnNext" data-tip="nextNote" aria-label="Next Note">›</button>
+      <button class="nav-btn" id="btnDel" data-tip="delNote" aria-label="Delete Note">⌫</button>
+      <button class="nav-btn" id="btnClearBar" data-tip="clearBar" aria-label="Clear Measure">⊘</button>
+    </div>
+
+    <div id="statusPill" class="status-pill">Insert • Bar 1: 0/4</div>
+  </footer>
+</div>
+
+<!-- ===== TOOLTIP POPUP ===== -->
+<div id="tooltipPop" class="tooltip-pop" role="tooltip">
+  <div class="tooltip-head">
+    <span id="tooltipTitle"></span>
+    <button id="tooltipClose" class="tooltip-close" style="display:none" aria-label="Close">×</button>
+  </div>
+  <div id="tooltipBody"></div>
+</div>
+
+<!-- ===== UNIVERSAL MODAL (Volta, Chord, Header, Text, Confirm, TimeSig, Export Fallback) ===== -->
+<div id="modalBack" class="modal-back">
+  <div class="modal-box" id="modalBox"></div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+/* Global error catcher so page never silently dies on iPad or Edge */
+window.onerror = function(msg, src, line) {
+  var b = document.getElementById('errBanner');
+  var t = document.getElementById('errText');
+  if (b && t) { t.textContent = 'Error: ' + msg + ' (line ' + line + ')'; b.className = 'err-banner no-print open'; }
+  return false;
+};
+
+/* =====================================================================
+   LuckyDam's Music Writer — Classic ES5/ES6 Safe JS (iPad Safari 13+ & Edge)
+   Zero optional chaining, zero nullish coalescing, zero external CDNs.
+   ===================================================================== */
+(function() {
+  var STORAGE_KEY = 'luckydam_music_writer_v3';
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var PAGE_W = 794;
+  var PAGE_H = 1123;
+  var MARGIN_X = 32;
+  var STAFF_W = PAGE_W - MARGIN_X * 2; // 730
+  var LINE_GAP = 8.5;                  // staff height = 34px (5 lines)
+  var STAFF_H = LINE_GAP * 4;
+  var DIVISIONS = 288;                 // exact integers for 1/64, dotted, 3/6/9 tuplets
+  var MAX_BARS_PER_ROW = 12;
+  var MAX_ROWS_PER_PAGE = 12;
+
+  var STEPS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
+  var SOLFEGE = { C: 'Do', D: 'Re', E: 'Mi', F: 'Fa', G: 'Sol', A: 'La', B: 'Si' };
+  var STEP_SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+
+  var SHARP_ORDER = ['F', 'C', 'G', 'D', 'A', 'E', 'B'];
+  var FLAT_ORDER = ['B', 'E', 'A', 'D', 'G', 'C', 'F'];
+  var TREBLE_SHARP_D = [8, 5, 9, 6, 3, 7, 4]; // E4=0
+  var TREBLE_FLAT_D = [4, 7, 3, 6, 2, 5, 1];
+
+  var KEY_SIGNATURES = [
+    { f: -7, en: '7b - Cb / Abm', it: '7b - Dob / Labm' },
+    { f: -6, en: '6b - Gb / Ebm', it: '6b - Solb / Mibm' },
+    { f: -5, en: '5b - Db / Bbm', it: '5b - Reb / Sibm' },
+    { f: -4, en: '4b - Ab / Fm',  it: '4b - Lab / Fam' },
+    { f: -3, en: '3b - Eb / Cm',  it: '3b - Mib / Dom' },
+    { f: -2, en: '2b - Bb / Gm',  it: '2b - Sib / Solm' },
+    { f: -1, en: '1b - F / Dm',   it: '1b - Fa / Rem' },
+    { f:  0, en: '0 - C / Am',    it: '0 - Do / Lam' },
+    { f:  1, en: '1# - G / Em',   it: '1# - Sol / Mim' },
+    { f:  2, en: '2# - D / Bm',   it: '2# - Re / Sim' },
+    { f:  3, en: '3# - A / F#m',  it: '3# - La / Fa#m' },
+    { f:  4, en: '4# - E / C#m',  it: '4# - Mi / Do#m' },
+    { f:  5, en: '5# - B / G#m',  it: '5# - Si / Sol#m' },
+    { f:  6, en: '6# - F# / D#m', it: '6# - Fa# / Re#m' },
+    { f:  7, en: '7# - C# / A#m', it: '7# - Do# / La#m' }
+  ];
+
+  var TIME_SIGNATURES = ['4/4', '3/4', '2/4', '6/8', '9/8', '12/8', '5/4', '7/8', '2/2'];
+  var TEXT_PRESETS = [
+    'A-C', 'A-D', 'A-E',
+    'D.S.', 'D.S. 1-2 POI CODA', 'DAL % AL ⊕ POI CODA',
+    'D.C. SENZA RIPETIZIONI POI A',
+    'CODA', 'TRIO', 'FINE', 'FADE OUT', 'ACCELERANDO FADE OUT'
+  ];
+
+  var DUR_Q = {
+    whole: { n: 4, d: 1 }, half: { n: 2, d: 1 }, quarter: { n: 1, d: 1 },
+    eighth: { n: 1, d: 2 }, sixteenth: { n: 1, d: 4 },
+    thirtysecond: { n: 1, d: 8 }, sixtyfourth: { n: 1, d: 16 }
+  };
+  var DUR_FLAGS = { eighth: 1, sixteenth: 2, thirtysecond: 3, sixtyfourth: 4 };
+  var DUR_XML_TYPE = {
+    whole: 'whole', half: 'half', quarter: 'quarter', eighth: 'eighth',
+    sixteenth: '16th', thirtysecond: '32nd', sixtyfourth: '64th'
+  };
+
+  /* ===== Bilingual UI Strings ===== */
+  var UI = {
+    en: {
+      btnNew: 'New', btnOpen: 'Open', btnSave: 'Save', btnPlay: '▶ Play', btnStop: '■ Stop',
+      btnXml: 'MuseScore', btnPdf: 'PDF', saved: 'Saved',
+      grpRowBars: 'Row & Bars', grpRepetition: 'Repetition', grpChords: 'Chords',
+      grpOrganetto: 'Organetto', grpSections: 'Sections / Text',
+      addBar: '+ Bar', remBar: '− Bar', addRow: '+ Row', remRow: '− Row',
+      addPage: '+ Page', remPage: '− Page',
+      chordBelow: 'Below', chordAbove: 'Above', btnEdit: 'Edit', addText: '+ Text',
+      insert: 'Insert', editing: 'Editing', bar: 'Bar', row: 'Row', bars: 'bars',
+      phTitle: 'TITLE', phStyle: 'STYLE', phTempo: '♩ = 120', phComposer: 'Damiano Luciano Crea',
+      barFull: function(rem) { return 'Only ' + rem + ' beat(s) left in this bar. Pick a shorter duration or move to the next bar.'; },
+      tooLong: 'That change does not fit inside this measure.',
+      xmlOk: 'MuseScore .musicxml exported!'
+    },
+    it: {
+      btnNew: 'Nuovo', btnOpen: 'Apri', btnSave: 'Salva', btnPlay: '▶ Suona', btnStop: '■ Stop',
+      btnXml: 'MuseScore', btnPdf: 'PDF', saved: 'Salvato',
+      grpRowBars: 'Riga e Battute', grpRepetition: 'Ripetizioni', grpChords: 'Accordi',
+      grpOrganetto: 'Organetto', grpSections: 'Sezioni / Testo',
+      addBar: '+ Batt.', remBar: '− Batt.', addRow: '+ Riga', remRow: '− Riga',
+      addPage: '+ Pag.', remPage: '− Pag.',
+      chordBelow: 'Sotto', chordAbove: 'Sopra', btnEdit: 'Mod.', addText: '+ Testo',
+      insert: 'Inserisci', editing: 'Modifica', bar: 'Batt.', row: 'Riga', bars: 'batt.',
+      phTitle: 'TITOLO', phStyle: 'STILE', phTempo: '♩ = 120', phComposer: 'Damiano Luciano Crea',
+      barFull: function(rem) { return 'Solo ' + rem + ' battiti rimasti. Scegli una durata più breve o passa alla battuta successiva.'; },
+      tooLong: 'Questa modifica non entra nella battuta.',
+      xmlOk: 'File .musicxml per MuseScore esportato!'
+    }
+  };
+
+  /* ===== Rich Bilingual Tooltips ===== */
+  var TIPS = {
+    en: {
+      new: ['New Blank Sheet', 'Starts a completely empty 2-page A4 sheet (8 staves/page, 4 bars/row). Confirms before clearing.'],
+      open: ['Open Project (.json)', 'Loads a previously saved LuckyDam\'s Music Writer JSON file.'],
+      save: ['Save Project (.json)', 'Downloads an editable JSON backup of your song for Edge or iPad Safari.'],
+      play: ['Play / Stop Audio', 'Previews your sheet with a gentle organetto reed sound respecting tempo, key, accidentals, ties, dots, and tuplets.'],
+      undo: ['Undo (Ctrl+Z)', 'Reverses your last edit.'],
+      redo: ['Redo (Ctrl+Y)', 'Re-applies an undone edit.'],
+      keySig: ['Key Signature (All 15)', 'Selects 0 to 7 sharps or 7 flats at the start of every staff row.'],
+      timeSig: ['Time Signature (Auto Reflow)', 'Changes meter for the entire sheet and automatically reflows/ties existing notes across barlines.'],
+      tempoBtn: ['Tempo (BPM)', 'Sets playback speed in beats per minute and updates the header tempo text.'],
+      zoomFit: ['Fit Width', 'Scales the A4 sheet cleanly to fit your current screen width.'],
+      zoomOut: ['Zoom Out', 'Makes the paper smaller to view the whole page.'],
+      zoomIn: ['Zoom In', 'Makes the paper larger for easy reading and tapping.'],
+      lang: ['Language (EN / IT)', 'Switches all labels, tooltips, note names (C–B / Do–Si), and key signatures between English and Italian.'],
+      inspect: ['Help / Inspect Tooltips (?)', 'For iPad touch users! When active (orange), tapping any button shows its explanation card without running it. Tap ? again to write.'],
+      xml: ['Export MuseScore (.musicxml)', 'Downloads standard MusicXML (divisions=288, up to 1/64 & 3/6/9 tuplets) ready for File → Open in MuseScore.'],
+      pdf: ['Print / PDF', 'Opens A4 portrait print dialog with crisp vector engraving and Page 1-only header.'],
+      addBar: ['+ Bar (Current Row Only)', 'Adds 1 bar strictly inside the selected row. All bars in that row shrink and scooch proportionally without affecting other rows.'],
+      remBar: ['− Bar (Current Row Only)', 'Removes the last bar in the selected row (min 1) and expands the remaining bars smoothly.'],
+      addRow: ['+ Row (+ Riga)', 'Inserts a new blank pentagram row immediately BELOW the selected row and automatically scooches/scales all rows on that page to fit A4!'],
+      remRow: ['− Row (− Riga)', 'Removes the selected row (min 1 per page) and smoothly re-spaces remaining rows.'],
+      addPage: ['+ Page', 'Adds a new blank A4 page (no header) with 8 empty rows.'],
+      remPage: ['− Page', 'Removes the last page (minimum 1 page).'],
+      repStart: ['Repeat Start', 'Toggles a forward repeat barline at the start of the selected bar.'],
+      repEnd: ['Repeat End', 'Toggles a backward repeat barline at the end of the selected bar.'],
+      repBoth: ['Double Repeat', 'Toggles a combined backward+forward repeat barline.'],
+      barDouble: ['Double Barline', 'Toggles a thin double barline at the end of the selected bar.'],
+      barFinal: ['Final Barline', 'Toggles a bold ending barline at the end of the selected bar.'],
+      segno: ['Segno', 'Toggles the Segno mark above the selected bar (auto-scooches above notes and volta brackets).'],
+      coda: ['Coda', 'Toggles the Coda target mark above the selected bar.'],
+      volta1: ['1st Ending Bracket (1.)', 'Adds/toggles a closed 1st ending bracket. Double-click or double-tap the bracket on the page to edit its text/number, span, or hook!'],
+      volta2: ['2nd Ending Bracket (2.)', 'Adds/toggles an open 2nd ending bracket. Double-click or double-tap the bracket on the page to edit its text/number, span, or hook!'],
+      voltaSpan: ['Volta Span', 'Shrinks or extends how many measures the selected Volta bracket spans across.'],
+      fermata: ['Fermata', 'Toggles a fermata above the selected note (or bar center if empty). Auto-scooches above bellows and fingerings!'],
+      chordRoot: ['Quick Chord', 'Adds this chord to the selected bar. Double-click/double-tap any chord on the sheet to edit extensions (C7, A-, F#m7) and drag to move!'],
+      chordPos: ['Chords Below / Above', 'Toggles the default chord placement below or above the staff.'],
+      quickEdit: ['Edit Selected Item', 'Opens the modal editor for the currently selected chord, volta bracket, or measure text (handy single-tap on iPad!).'],
+      orgClose: ['Organetto Push / Close (⌈)', 'Toggles the bellows Push/Close bracket above the selected note or measure start.'],
+      orgOpen: ['Organetto Pull / Open (∨)', 'Toggles the bellows Pull/Open chevron above the selected note or measure start.'],
+      finger: ['Organetto Finger (1–5)', 'Toggles circled finger number 1–5 above the selected note. Automatically scooches UP above any ⌈ or ∨ bellows mark so they never overlap!'],
+      orgClear: ['Clear Organetto Marks', 'Removes bellows and fingering marks from the selected note (or bellows mark from the measure).'],
+      secMark: ['Section Label', 'Toggles rehearsal letter A–E above the start of the selected bar.'],
+      addText: ['Add / Edit Text', 'Adds custom text or classic presets (A-C, D.S. al ⊕ poi Coda, TRIO, FINE, FADE OUT) above the measure.'],
+      durWhole: ['Whole (1/1)', '4 beats in 4/4.'], durHalf: ['Half (1/2)', '2 beats in 4/4.'],
+      durQuarter: ['Quarter (1/4)', '1 beat in 4/4.'], durEighth: ['Eighth (1/8)', '1/2 beat, auto-beamed by meter.'],
+      durSixteenth: ['Sixteenth (1/16)', '1/4 beat, 2 flags/beams.'], dur32: ['32nd (1/32)', '1/8 beat, 3 flags/beams.'],
+      dur64: ['64th (1/64)', '1/16 beat, 4 flags/beams.'],
+      rest: ['Dynamic Rest', 'Combine with the active Duration button to insert a rest (icon matches 1/1–1/64), or convert a selected note into a rest.'],
+      dot: ['Dot (•)', 'Multiplies duration by 1.5x.'],
+      tie: ['Tie (⌒)', 'Ties the note smoothly to the next matching pitch.'],
+      tup3: ['Triplet (3)', '3 notes in the time of 2.'], tup6: ['Sextuplet (6)', '6 notes in the time of 4.'], tup9: ['Nonuplet (9)', '9 notes in the time of 8.'],
+      oct3: ['Octave 3', 'Lower register (C3–B3).'], oct4: ['Octave 4', 'Middle register (C4–B4).'],
+      oct5: ['Octave 5', 'Upper staff register (C5–B5).'], oct6: ['Octave 6', 'High register (C6–B6).'],
+      noteBtn: ['Note Button', 'Inserts this note in Insert Mode, or changes the selected note\'s pitch in Modify Mode. Clicking empty staff space never inserts notes!'],
+      accBB: ['Double Flat (bb)', 'Lowers pitch by 2 semitones.'], accB: ['Flat (b)', 'Lowers pitch by 1 semitone.'],
+      accN: ['Natural', 'Cancels key signature/previous accidental.'], accS: ['Sharp (#)', 'Raises pitch by 1 semitone.'],
+      accX: ['Double Sharp (x)', 'Raises pitch by 2 semitones.'],
+      prevNote: ['Previous Note', 'Selects the previous note or rest.'],
+      nextNote: ['Next Note / Insert', 'Moves to next note or returns to Insert Mode cursor.'],
+      delNote: ['Delete Note', 'Removes the selected note/rest (or last item in bar).'],
+      clearBar: ['Clear Measure', 'Empties all notes/rests inside the selected measure.']
+    },
+    it: {
+      new: ['Nuovo Foglio Vuoto', 'Crea un foglio A4 di 2 pagine vuoto (8 pentagrammi/pagina, 4 battute/riga).'],
+      open: ['Apri Progetto (.json)', 'Carica un file JSON precedentemente salvato.'],
+      save: ['Salva Progetto (.json)', 'Scarica una copia JSON modificabile per Edge o iPad Safari.'],
+      play: ['Suona / Stop Audio', 'Riproduce il brano con suono ad ancia simile all\'organetto.'],
+      undo: ['Annulla (Ctrl+Z)', 'Annulla l\'ultima modifica.'],
+      redo: ['Ripeti (Ctrl+Y)', 'Ripristina una modifica annullata.'],
+      keySig: ['Armatura di Chiave (15)', 'Imposta da 0 a 7 diesis o 7 bemolli su ogni pentagramma.'],
+      timeSig: ['Metro (Auto)', 'Cambia il tempo e adatta automaticamente tutte le battute del foglio.'],
+      tempoBtn: ['Tempo (BPM)', 'Imposta i BPM per la riproduzione e il testo nell\'intestazione.'],
+      zoomFit: ['Adatta', 'Adatta il foglio A4 alla larghezza dello schermo.'],
+      zoomOut: ['Riduci Zoom', 'Rimpicciolisce il foglio.'],
+      zoomIn: ['Aumenta Zoom', 'Ingrandisce il foglio per leggere meglio.'],
+      lang: ['Lingua (EN / IT)', 'Cambia tutto tra Inglese e Italiano (inclusi tooltip e nomi note Do–Si).'],
+      inspect: ['Aiuto / Ispeziona Tooltip (?)', 'Utile su iPad! Quando è attivo (arancione), toccare un pulsante mostra la spiegazione senza eseguirlo.'],
+      xml: ['Esporta MuseScore (.musicxml)', 'Scarica MusicXML standard (divisions=288, fino a 1/64 e terzine 3/6/9).'],
+      pdf: ['Stampa / PDF', 'Apre la stampa A4 verticale con titolo solo a Pagina 1.'],
+      addBar: ['+ Batt. (Solo riga attuale)', 'Aggiunge 1 battuta SOLO nella riga selezionata e restringe le altre battute di quella riga senza toccare il resto.'],
+      remBar: ['− Batt. (Solo riga attuale)', 'Rimuove l\'ultima battuta nella riga selezionata (min 1) ed espande le restanti.'],
+      addRow: ['+ Riga', 'Inserisce un nuovo pentagramma vuoto SOTTO la riga selezionata e ridimensiona automaticamente tutte le righe della pagina per restare nell\'A4!'],
+      remRow: ['− Riga', 'Rimuove la riga selezionata (min 1 per pagina) e ridistribuisce le altre.'],
+      addPage: ['+ Pag.', 'Aggiunge una nuova pagina A4 vuota senza titolo.'],
+      remPage: ['− Pag.', 'Rimuove l\'ultima pagina (min 1 pagina).'],
+      repStart: ['Inizio Ritornello', 'Attiva/rimuove il ritornello iniziale.'],
+      repEnd: ['Fine Ritornello', 'Attiva/rimuove il ritornello finale.'],
+      repBoth: ['Doppio Ritornello', 'Attiva/rimuove il ritornello fine+inizio.'],
+      barDouble: ['Doppia Stanghetta', 'Attiva/rimuove la doppia stanghetta.'],
+      barFinal: ['Stanghetta Finale', 'Attiva/rimuove la stanghetta finale grossa.'],
+      segno: ['Segno', 'Attiva/rimuove il Segno sopra la battuta.'],
+      coda: ['Coda', 'Attiva/rimuove la Coda sopra la battuta.'],
+      volta1: ['1ª Volta (1.)', 'Inserisce una parentesi di 1ª volta. Doppio clic o doppio tocco sulla parentesi per cambiare testo/numero, estensione o gancio!'],
+      volta2: ['2ª Volta (2.)', 'Inserisce una parentesi di 2ª volta aperta. Doppio clic o doppio tocco per modificarla!'],
+      voltaSpan: ['Estensione Volta', 'Riduce o estende su quante battute si allunga la parentesi di volta.'],
+      fermata: ['Corona', 'Attiva/rimuove la corona sopra la nota selezionata o la battuta.'],
+      chordRoot: ['Accordo Rapido', 'Inserisce questo accordo. Doppio clic/doppio tocco per modificare (C7, A-, ecc.) e trascina per spostarlo!'],
+      chordPos: ['Accordi Sotto / Sopra', 'Cambia la posizione predefinita degli accordi sotto o sopra il pentagramma.'],
+      quickEdit: ['Modifica Elemento', 'Apre la finestra di modifica per accordo, volta o testo selezionato (comodo su iPad).'],
+      orgClose: ['Organetto Chiudi (⌈)', 'Attiva/rimuove il segno di chiusura mantice sopra la nota o inizio battuta.'],
+      orgOpen: ['Organetto Apri (∨)', 'Attiva/rimuove il segno di apertura mantice sopra la nota o inizio battuta.'],
+      finger: ['Dito Organetto (1–5)', 'Applica/rimuove il numero cerchiato 1–5. Si sposta automaticamente SOPRA i segni ⌈ o ∨ per non sovrapporsi!'],
+      orgClear: ['Pulisci Organetto', 'Rimuove mantice e diteggiatura dalla nota selezionata.'],
+      secMark: ['Sezione', 'Attiva/rimuove la lettera di sezione A–E.'],
+      addText: ['Aggiungi / Modifica Testo', 'Aggiunge testo libero o diciture pronte (A-C, D.S. al ⊕ poi Coda, TRIO, FINE, FADE OUT).'],
+      durWhole: ['Semibreve (1/1)', '4 tempi in 4/4.'], durHalf: ['Minima (1/2)', '2 tempi in 4/4.'],
+      durQuarter: ['Semiminima (1/4)', '1 tempo in 4/4.'], durEighth: ['Croma (1/8)', '1/2 tempo, con legature automatiche.'],
+      durSixteenth: ['Semicroma (1/16)', '1/4 tempo, 2 tratti.'], dur32: ['Biscroma (1/32)', '1/8 tempo, 3 tratti.'],
+      dur64: ['Semibiscroma (1/64)', '1/16 tempo, 4 tratti.'],
+      rest: ['Pausa Dinamica', 'Combina con la durata attiva per inserire una pausa (1/1–1/64) o trasforma la nota selezionata in pausa.'],
+      dot: ['Punto (•)', 'Moltiplica la durata per 1,5.'],
+      tie: ['Legatura (⌒)', 'Lega la nota alla successiva della stessa altezza.'],
+      tup3: ['Terzina (3)', '3 note nello spazio di 2.'], tup6: ['Sestina (6)', '6 note nello spazio di 4.'], tup9: ['Novina (9)', '9 note nello spazio di 8.'],
+      oct3: ['Ottava 3', 'Registro basso (Do3–Si3).'], oct4: ['Ottava 4', 'Registro centrale (Do4–Si4).'],
+      oct5: ['Ottava 5', 'Registro superiore (Do5–Si5).'], oct6: ['Ottava 6', 'Registro acuto (Do6–Si6).'],
+      noteBtn: ['Nota', 'Inserisce questa nota o cambia l\'altezza della nota selezionata. Cliccare sul pentagramma vuoto non inserisce mai note!'],
+      accBB: ['Doppio Bemolle', 'Abbassa di 2 semitoni.'], accB: ['Bemolle', 'Abbassa di 1 semitono.'],
+      accN: ['Bequadro', 'Annulla l\'alterazione.'], accS: ['Diesis', 'Alza di 1 semitono.'],
+      accX: ['Doppio Diesis', 'Alza di 2 semitoni.'],
+      prevNote: ['Nota Precedente', 'Seleziona la nota o pausa precedente.'],
+      nextNote: ['Nota Successiva / Inserisci', 'Passa avanti o torna al cursore di inserimento.'],
+      delNote: ['Elimina Nota', 'Rimuove la nota o pausa selezionata.'],
+      clearBar: ['Svuota Battuta', 'Cancella tutte le note/pause nella battuta selezionata.']
+    }
+  };
+
+  /* ===== Exact Rational Math ===== */
+  function gcd(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) { var t = b; b = a % b; a = t; } return a || 1; }
+  function rat(n, d) { if (d === undefined) d = 1; if (d < 0) { n = -n; d = -d; } var g = gcd(n, d); return { n: n / g, d: d / g }; }
+  function ratAdd(a, b) { return rat(a.n * b.d + b.n * a.d, a.d * b.d); }
+  function ratSub(a, b) { return rat(a.n * b.d - b.n * a.d, a.d * b.d); }
+  function ratCmp(a, b) { return a.n * b.d - b.n * a.d; }
+  function ratVal(a) { return a.n / a.d; }
+  function ratFmt(a) { return a.d === 1 ? String(a.n) : (a.n + '/' + a.d); }
+
+  function itemQ(it) {
+    var r = DUR_Q[it.duration] || DUR_Q.quarter;
+    if (it.dot) r = rat(r.n * 3, r.d * 2);
+    if (it.tuplet === 3 || it.tuplet === 6) r = rat(r.n * 2, r.d * 3);
+    else if (it.tuplet === 9) r = rat(r.n * 8, r.d * 9);
+    return r;
+  }
+  function itemDiv(it) { var r = itemQ(it); return Math.round((DIVISIONS * r.n) / r.d); }
+  function barCapQ(ts) {
+    if (ts === 'C') return rat(4, 1);
+    var p = ts.split('/');
+    return rat(Number(p[0]) * 4, Number(p[1]));
+  }
+  function beamGroupQ(ts) {
+    if (ts === '6/8' || ts === '9/8' || ts === '12/8' || ts === '3/8') return rat(3, 2);
+    if (ts === '4/4' || ts === 'C' || ts === '2/2') return rat(2, 1);
+    return rat(1, 1);
+  }
+  function diatonicOf(step, oct) { return (oct - 4) * 7 + STEPS.indexOf(step) - 2; } // E4 = 0
+  function diatonicToY(d, staffTop) { return (staffTop + STAFF_H) - d * (LINE_GAP / 2); }
+  function keyAltForStep(fifths, step) {
+    if (fifths > 0) return SHARP_ORDER.slice(0, fifths).indexOf(step) >= 0 ? 1 : 0;
+    if (fifths < 0) return FLAT_ORDER.slice(0, -fifths).indexOf(step) >= 0 ? -1 : 0;
+    return 0;
+  }
+  function accToAlter(acc) {
+    if (acc === 'double-flat') return -2;
+    if (acc === 'flat') return -1;
+    if (acc === 'natural') return 0;
+    if (acc === 'sharp') return 1;
+    if (acc === 'double-sharp') return 2;
+    return null;
+  }
+
+  /* ===== State & Data Model ===== */
+  var _uid = 1;
+  function uid(p) { return (p || 'id') + '_' + (_uid++); }
+
+  function makeMeasure() {
+    return {
+      id: uid('m'), items: [], chords: [], annotations: [],
+      barlineStart: 'normal', barlineEnd: 'normal',
+      section: '', segno: false, coda: false,
+      voltaText: '', voltaSpan: 1, voltaOpenRight: false,
+      organetto: '', fermata: false
+    };
+  }
+  function makeRow(count) {
+    var arr = [];
+    for (var i = 0; i < (count || 4); i++) arr.push(makeMeasure());
+    return { id: uid('r'), measures: arr };
+  }
+  function createEmptyScore() {
+    var pages = [{ rows: [] }, { rows: [] }];
+    for (var p = 0; p < 2; p++) {
+      for (var r = 0; r < 8; r++) pages[p].rows.push(makeRow(4));
+    }
+    return {
+      title: '', style: '', tempoText: '♩ = 120', bpm: 120,
+      composer: 'Damiano Luciano Crea',
+      timeSig: '4/4', keySig: 0, chordsAbove: false,
+      pages: pages
+    };
+  }
+
+  var state = {
+    score: null, lang: 'en', zoom: 1, inspectMode: false,
+    duration: 'quarter', dot: false, tie: false, tuplet: 0, octave: 4, accidental: '',
+    activeMeasureId: null, selectedNoteId: null, selectedChordId: null,
+    history: [], historyIdx: -1,
+    playing: false, playTimers: [], audioCtx: null
+  };
+
+  function flatMeasures() {
+    var out = [];
+    for (var p = 0; p < state.score.pages.length; p++) {
+      var rows = state.score.pages[p].rows;
+      for (var r = 0; r < rows.length; r++) {
+        var ms = rows[r].measures;
+        for (var m = 0; m < ms.length; m++) out.push(ms[m]);
+      }
+    }
+    return out;
+  }
+  function locateMeasure(id) {
+    for (var p = 0; p < state.score.pages.length; p++) {
+      var page = state.score.pages[p];
+      for (var r = 0; r < page.rows.length; r++) {
+        var row = page.rows[r];
+        for (var m = 0; m < row.measures.length; m++) {
+          if (row.measures[m].id === id) return { p: p, r: r, m: m, page: page, row: row, measure: row.measures[m] };
+        }
+      }
+    }
+    return null;
+  }
+  function getActiveMeasure() {
+    var loc = locateMeasure(state.activeMeasureId);
+    return loc ? loc.measure : null;
+  }
+  function ensureSelection() {
+    if (!locateMeasure(state.activeMeasureId)) {
+      var f = flatMeasures()[0];
+      state.activeMeasureId = f ? f.id : null;
+      state.selectedNoteId = null;
+      state.selectedChordId = null;
+    }
+  }
+
+  /* ===== Safe LocalStorage (iPad Private Mode / file:// safe) ===== */
+  function safeLoad() {
+    try {
+      var raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        var d = JSON.parse(raw);
+        if (d && d.pages && d.pages.length) return d;
+      }
+    } catch (e) {}
+    return createEmptyScore();
+  }
+  function safeSave() {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state.score));
+    } catch (e) {}
+    var el = document.getElementById('saveStatus');
+    if (el) el.textContent = UI[state.lang].saved;
+  }
+  function pushHistory() {
+    var snap = JSON.stringify(state.score);
+    if (state.historyIdx < state.history.length - 1) state.history = state.history.slice(0, state.historyIdx + 1);
+    if (state.history[state.history.length - 1] === snap) return;
+    state.history.push(snap);
+    if (state.history.length > 50) state.history.shift();
+    state.historyIdx = state.history.length - 1;
+    safeSave();
+    document.getElementById('btnUndo').disabled = state.historyIdx <= 0;
+    document.getElementById('btnRedo').disabled = state.historyIdx >= state.history.length - 1;
+  }
+  function undo() {
+    if (state.historyIdx <= 0) return;
+    state.historyIdx--;
+    state.score = JSON.parse(state.history[state.historyIdx]);
+    ensureSelection(); safeSave(); renderAll();
+    document.getElementById('btnUndo').disabled = state.historyIdx <= 0;
+    document.getElementById('btnRedo').disabled = state.historyIdx >= state.history.length - 1;
+  }
+  function redo() {
+    if (state.historyIdx >= state.history.length - 1) return;
+    state.historyIdx++;
+    state.score = JSON.parse(state.history[state.historyIdx]);
+    ensureSelection(); safeSave(); renderAll();
+    document.getElementById('btnUndo').disabled = state.historyIdx <= 0;
+    document.getElementById('btnRedo').disabled = state.historyIdx >= state.history.length - 1;
+  }
+
+  /* ===== Toast ===== */
+  var _toastT = null;
+  function toast(msg) {
+    var el = document.getElementById('toast');
+    el.textContent = msg;
+    el.className = 'toast show';
+    clearTimeout(_toastT);
+    _toastT = setTimeout(function() { el.className = 'toast'; }, 2600);
+  }
+
+  /* ===== Cross-Platform Double-Click & Double-Tap Detector ===== */
+  var _lastTapKey = '';
+  var _lastTapTime = 0;
+  function attachDoubleTap(el, key, onSingle, onDouble) {
+    el.addEventListener('click', function(e) {
+      e.stopPropagation();
+      var now = Date.now();
+      if (_lastTapKey === key && (now - _lastTapTime) < 360) {
+        _lastTapKey = '';
+        _lastTapTime = 0;
+        onDouble(e);
+      } else {
+        _lastTapKey = key;
+        _lastTapTime = now;
+        if (onSingle) onSingle(e);
+      }
+    });
+  }
+
+  /* ===== SVG Helper ===== */
+  function sEl(tag, attrs, parent) {
+    var el = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs.hasOwnProperty(k)) el.setAttribute(k, attrs[k]);
+      }
+    }
+    if (parent) parent.appendChild(el);
+    return el;
+  }
+
+  /* ===== COMMERCIAL / MUSESCORE-STYLE FILLED CALLIGRAPHIC SVG GLYPHS ===== */
+  /* Authentic Variable-Width Filled Treble Clef (G-Clef) scaled to staffSpace=10 (F5=0, G4=30, E4=40) */
+  function drawTrebleClef(parent, x, staffTop) {
+    var scale = LINE_GAP / 10;
+    var g = sEl('g', { transform: 'translate(' + x + ',' + staffTop + ') scale(' + scale + ')' }, parent);
+    // Solid calligraphic G-clef silhouette (Leland/Bravura style)
+    sEl('path', {
+      d: 'M15.8 41.2' +
+         ' C10.4 40.6 5.2 36.2 5.2 29.2' +
+         ' C5.2 21.8 11.4 16.4 17.6 10.6' +
+         ' C21.2 7.2 23.0 3.0 22.8 -2.8' +
+         ' C22.5 -10.8 18.8 -16.8 16.2 -16.8' +
+         ' C13.5 -16.8 11.6 -10.4 11.8 -3.0' +
+         ' C12.1 5.0 15.6 25.0 17.8 44.5' +
+         ' C18.3 49.4 16.8 53.6 12.6 53.6' +
+         ' C9.0 53.6 6.6 50.8 6.6 47.6' +
+         ' C6.6 44.6 8.8 42.4 11.6 42.4' +
+         ' C13.6 42.4 15.0 43.8 15.0 45.6' +
+         ' C15.0 47.2 13.8 48.6 12.1 48.6' +
+         ' C11.1 48.6 10.2 48.1 9.6 47.5' +
+         ' C9.9 49.9 11.3 51.6 13.1 51.6' +
+         ' C15.6 51.6 16.8 48.6 16.2 44.2' +
+         ' C15.5 38.8 11.0 10.0 10.2 0.2' +
+         ' C9.4 -9.2 11.8 -19.8 17.2 -19.8' +
+         ' C21.2 -19.8 24.4 -13.0 24.4 -4.0' +
+         ' C24.4 4.8 20.6 11.2 14.8 17.2' +
+         ' C10.6 21.6 7.8 25.6 7.8 30.8' +
+         ' C7.8 36.2 11.8 39.2 16.4 39.2' +
+         ' C21.2 39.2 24.8 35.6 24.8 30.2' +
+         ' C24.8 25.4 21.8 22.0 17.8 22.0' +
+         ' C14.6 22.0 12.4 24.4 12.4 27.6' +
+         ' C12.4 29.8 13.6 31.8 15.4 32.8' +
+         ' C15.8 33.0 15.6 33.8 15.0 33.8' +
+         ' C11.6 33.2 9.4 30.0 9.4 26.2' +
+         ' C9.4 21.4 13.0 18.2 18.2 18.2' +
+         ' C23.8 18.2 27.4 22.8 27.4 29.4' +
+         ' C27.4 36.2 22.6 41.2 15.8 41.2 Z',
+      fill: '#111111'
+    }, g);
+  }
+
+  /* Filled Calligraphic Accidentals */
+  function drawAccGlyph(parent, acc, x, y, sc) {
+    var s = sc || 0.85;
+    var g = sEl('g', { transform: 'translate(' + x + ',' + y + ') scale(' + s + ')' }, parent);
+    if (acc === 'sharp') {
+      sEl('rect', { x: -3.2, y: -10.5, width: 1.3, height: 21, fill: '#111' }, g);
+      sEl('rect', { x: 1.9, y: -12, width: 1.3, height: 21, fill: '#111' }, g);
+      sEl('path', { d: 'M-5.5 -2.6 L5.5 -5.4 L5.5 -2.4 L-5.5 0.4 Z', fill: '#111' }, g);
+      sEl('path', { d: 'M-5.5 4.2 L5.5 1.4 L5.5 4.4 L-5.5 7.2 Z', fill: '#111' }, g);
+    } else if (acc === 'flat') {
+      sEl('path', { d: 'M-2.6 -14.5 L-1.2 -14.5 L-1.4 4.2 L-2.6 4.2 Z', fill: '#111' }, g);
+      sEl('path', { d: 'M-1.5 -1.8 C2.6 -4.6 5.4 -1.4 5.2 1.8 C5.0 4.6 1.8 6.8 -2.6 8.2 L-2.6 6.2 C0.8 4.8 2.6 3.0 2.6 0.8 C2.6 -1.0 1.0 -1.8 -1.5 0.2 Z', fill: '#111' }, g);
+    } else if (acc === 'natural') {
+      sEl('rect', { x: -2.8, y: -11.5, width: 1.25, height: 15.5, fill: '#111' }, g);
+      sEl('rect', { x: 1.55, y: -4.2, width: 1.25, height: 15.5, fill: '#111' }, g);
+      sEl('path', { d: 'M-2.8 -3.0 L2.8 -4.8 L2.8 -2.1 L-2.8 -0.3 Z', fill: '#111' }, g);
+      sEl('path', { d: 'M-2.8 3.2 L2.8 1.4 L2.8 4.1 L-2.8 5.9 Z', fill: '#111' }, g);
+    } else if (acc === 'double-flat') {
+      drawAccGlyph(g, 'flat', -3.6, 0, 0.92);
+      drawAccGlyph(g, 'flat', 2.8, 0, 0.92);
+    } else if (acc === 'double-sharp') {
+      sEl('path', { d: 'M-4.6 -4.6 L-1.2 -4.6 L-1.2 -2.2 L0 -1.0 L1.2 -2.2 L1.2 -4.6 L4.6 -4.6 L4.6 -1.2 L2.2 -1.2 L1.0 0 L2.2 1.2 L4.6 1.2 L4.6 4.6 L1.2 4.6 L1.2 2.2 L0 1.0 L-1.2 2.2 L-1.2 4.6 L-4.6 4.6 L-4.6 1.2 L-2.2 1.2 L-1.0 0 L-2.2 -1.2 L-4.6 -1.2 Z', fill: '#111' }, g);
+    }
+  }
+
+  /* Pure Toolbar SVG Icons */
+  function durIconSvg(dur) {
+    if (dur === 'whole') {
+      return '<svg viewBox="0 0 26 32"><path d="M13 16 C7 16 4 18.8 4 21.5 C4 24.2 7 27 13 27 C19 27 22 24.2 22 21.5 C22 18.8 19 16 13 16 Z M13 18 C15.2 18 17 19.8 17.6 22.2 C18 24 16 25.4 13 25 C10.8 24.6 9 23 8.4 20.6 C8 19 10 17.8 13 18 Z" fill="currentColor"/></svg>';
+    }
+    var hollow = dur === 'half';
+    var flags = DUR_FLAGS[dur] || 0;
+    var fPaths = '';
+    for (var i = 0; i < flags; i++) {
+      var fy = 2.5 + i * 4.4;
+      fPaths += '<path d="M15.4 ' + fy + ' C21.5 ' + (fy + 2.8) + ' 22 ' + (fy + 7.4) + ' 17.6 ' + (fy + 10.6) + ' C19.8 ' + (fy + 7.6) + ' 19.2 ' + (fy + 4.8) + ' 15.4 ' + (fy + 3.2) + ' Z" fill="currentColor"/>';
+    }
+    return '<svg viewBox="0 0 26 32">' +
+      '<ellipse cx="10.2" cy="24.2" rx="5.2" ry="3.5" fill="' + (hollow ? 'none' : 'currentColor') + '" stroke="currentColor" stroke-width="' + (hollow ? '2' : '0.4') + '" transform="rotate(-22 10.2 24.2)"/>' +
+      '<rect x="14.2" y="2.5" width="1.35" height="20.6" fill="currentColor"/>' + fPaths + '</svg>';
+  }
+
+  function restIconSvg(dur) {
+    if (dur === 'whole') return '<svg viewBox="0 0 26 32"><rect x="3" y="12.5" width="20" height="1.1" fill="currentColor"/><rect x="7" y="13.2" width="12" height="5" fill="currentColor"/></svg>';
+    if (dur === 'half') return '<svg viewBox="0 0 26 32"><rect x="3" y="18.2" width="20" height="1.1" fill="currentColor"/><rect x="7" y="13.2" width="12" height="5" fill="currentColor"/></svg>';
+    if (dur === 'quarter') {
+      return '<svg viewBox="0 0 26 32"><path d="M10.4 4.5 L16.8 11.4 L13.4 16.0 L17.4 22.8 C15.2 21.8 12.6 22.6 12.4 24.8 C12.2 26.2 13.4 27.6 14.4 28.4 C11.4 27.6 9.6 25.0 10.2 22.4 C10.6 20.6 12.2 19.6 14.0 19.8 L9.6 13.4 L13.4 8.8 L9.2 4.5 Z" fill="currentColor"/></svg>';
+    }
+    var cnt = dur === 'eighth' ? 1 : (dur === 'sixteenth' ? 2 : (dur === 'thirtysecond' ? 3 : 4));
+    var startY = cnt >= 3 ? 5.5 : 9.5;
+    var bulbs = '';
+    for (var i = 0; i < cnt; i++) {
+      var yy = startY + i * 5.2;
+      var xx = 13.4 - i * 1.4;
+      bulbs += '<circle cx="' + (xx - 2.4) + '" cy="' + yy + '" r="2.2" fill="currentColor"/>' +
+               '<path d="M' + (xx - 1) + ' ' + (yy + 1.2) + ' Q' + (xx + 2.4) + ' ' + (yy + 0.4) + ' ' + (xx + 4) + ' ' + (yy - 2.2) + '" fill="none" stroke="currentColor" stroke-width="1.5"/>';
+    }
+    return '<svg viewBox="0 0 26 32"><path d="M17.5 ' + (startY - 1.6) + ' L' + (11.8 - cnt * 1.1) + ' 29" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>' + bulbs + '</svg>';
+  }
+
+  function accIconSvg(acc) {
+    if (acc === 'sharp') return '<svg viewBox="0 0 20 28"><rect x="6.6" y="3.5" width="1.4" height="21" fill="currentColor"/><rect x="12" y="2" width="1.4" height="21" fill="currentColor"/><path d="M3.8 11.4 L16.2 8.2 L16.2 11.4 L3.8 14.6 Z" fill="currentColor"/><path d="M3.8 18.4 L16.2 15.2 L16.2 18.4 L3.8 21.6 Z" fill="currentColor"/></svg>';
+    if (acc === 'flat') return '<svg viewBox="0 0 20 28"><rect x="6.5" y="2" width="1.5" height="20.5" fill="currentColor"/><path d="M7.6 13.2 C12.4 9.8 15.4 13.2 15 16.8 C14.6 20 11 22.6 6.5 23.8 L6.5 21.6 C9.8 20.2 12.2 18.2 12.2 15.8 C12.2 13.8 10.6 13 7.6 15.2 Z" fill="currentColor"/></svg>';
+    if (acc === 'natural') return '<svg viewBox="0 0 20 28"><rect x="6.2" y="2.5" width="1.4" height="17" fill="currentColor"/><rect x="12.2" y="8.5" width="1.4" height="17" fill="currentColor"/><path d="M6.2 10.6 L13.6 8.4 L13.6 11.4 L6.2 13.6 Z" fill="currentColor"/><path d="M6.2 17.4 L13.6 15.2 L13.6 18.2 L6.2 20.4 Z" fill="currentColor"/></svg>';
+    if (acc === 'double-flat') return '<svg viewBox="0 0 24 28"><rect x="3.5" y="2" width="1.3" height="20" fill="currentColor"/><path d="M4.4 13 C8.2 10 10.6 13 10.2 16.2 C9.8 19 7.2 21 3.5 22.2 L3.5 20.2 C6.2 19 8 17.4 8 15.2 C8 13.6 6.8 13 4.4 14.8 Z" fill="currentColor"/><rect x="11.5" y="2" width="1.3" height="20" fill="currentColor"/><path d="M12.4 13 C16.2 10 18.6 13 18.2 16.2 C17.8 19 15.2 21 11.5 22.2 L11.5 20.2 C14.2 19 16 17.4 16 15.2 C16 13.6 14.8 13 12.4 14.8 Z" fill="currentColor"/></svg>';
+    return '<svg viewBox="0 0 20 28"><path d="M4.8 8.8 L8.4 8.8 L8.4 11.2 L10 12.8 L11.6 11.2 L11.6 8.8 L15.2 8.8 L15.2 12.4 L12.8 12.4 L11.2 14 L12.8 15.6 L15.2 15.6 L15.2 19.2 L11.6 19.2 L11.6 16.8 L10 15.2 L8.4 16.8 L8.4 19.2 L4.8 19.2 L4.8 15.6 L7.2 15.6 L8.8 14 L7.2 12.4 L4.8 12.4 Z" fill="currentColor"/></svg>';
+  }
+
+  function segnoSvg() {
+    return '<svg viewBox="0 0 24 24"><path d="M9.6 5.8 C9.6 3.5 14.2 3.5 14.2 6.2 C14.2 9.4 9.2 13 9.2 16.6 C9.2 19.6 14.2 19.6 14.2 17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><line x1="6.4" y1="19.6" x2="17.6" y2="4.4" stroke="currentColor" stroke-width="1.5"/><circle cx="7.4" cy="10.4" r="1.5" fill="currentColor"/><circle cx="16.6" cy="13.6" r="1.5" fill="currentColor"/></svg>';
+  }
+  function codaSvg() {
+    return '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="5.2" ry="6.8" fill="none" stroke="currentColor" stroke-width="1.9"/><line x1="12" y1="2.2" x2="12" y2="21.8" stroke="currentColor" stroke-width="1.6"/><line x1="3.4" y1="12" x2="20.6" y2="12" stroke="currentColor" stroke-width="1.6"/></svg>';
+  }
+  function fermataSvg() {
+    return '<svg viewBox="0 0 24 24"><path d="M3.5 17.5 C6 8.5 18 8.5 20.5 17.5 C17.5 11.2 6.5 11.2 3.5 17.5 Z" fill="currentColor"/><circle cx="12" cy="15.8" r="2" fill="currentColor"/></svg>';
+  }
+
+  /* On-sheet glyphs */
+  function drawRestOnSheet(parent, dur, x, staffTop) {
+    var midY = staffTop + 2 * LINE_GAP;
+    if (dur === 'whole') sEl('rect', { x: x - 6.2, y: staffTop + LINE_GAP, width: 12.4, height: 4.5, fill: '#111' }, parent);
+    else if (dur === 'half') sEl('rect', { x: x - 6.2, y: midY - 4.5, width: 12.4, height: 4.5, fill: '#111' }, parent);
+    else if (dur === 'quarter') {
+      sEl('path', {
+        d: 'M' + (x - 2.6) + ' ' + (midY - 12.5) + ' L' + (x + 3.4) + ' ' + (midY - 6) + ' L' + (x + 0.2) + ' ' + (midY - 1.5) + ' L' + (x + 4) + ' ' + (midY + 5) +
+           ' C' + (x + 1.8) + ' ' + (midY + 4.2) + ' ' + (x - 0.8) + ' ' + (midY + 5) + ' ' + (x - 1) + ' ' + (midY + 7.2) +
+           ' C' + (x - 1.2) + ' ' + (midY + 8.6) + ' ' + (x + 0.2) + ' ' + (midY + 10) + ' ' + (x + 1) + ' ' + (midY + 10.8) +
+           ' C' + (x - 2) + ' ' + (midY + 10) + ' ' + (x - 3.6) + ' ' + (midY + 7.4) + ' ' + (x - 3) + ' ' + (midY + 4.8) +
+           ' C' + (x - 2.6) + ' ' + (midY + 3) + ' ' + (x - 1) + ' ' + (midY + 2) + ' ' + (x + 0.8) + ' ' + (midY + 2.2) +
+           ' L' + (x - 3.4) + ' ' + (midY - 4) + ' L' + (x + 0.4) + ' ' + (midY - 8.4) + ' L' + (x - 3.8) + ' ' + (midY - 12.5) + ' Z',
+        fill: '#111'
+      }, parent);
+    } else {
+      var cnt = dur === 'eighth' ? 1 : (dur === 'sixteenth' ? 2 : (dur === 'thirtysecond' ? 3 : 4));
+      var sy = cnt >= 3 ? midY - 12 : midY - 6;
+      sEl('line', { x1: x + 4.4, y1: sy - 1.2, x2: x - 1.6 - cnt * 1.1, y2: midY + 12, stroke: '#111', 'stroke-width': 1.5, 'stroke-linecap': 'round' }, parent);
+      for (var i = 0; i < cnt; i++) {
+        var yy = sy + i * 5.2;
+        var xx = x + 1.4 - i * 1.4;
+        sEl('circle', { cx: xx - 2.3, cy: yy, r: 2.1, fill: '#111' }, parent);
+        sEl('path', { d: 'M' + (xx - 1) + ' ' + (yy + 1) + ' Q' + (xx + 2.5) + ' ' + yy + ' ' + (xx + 3.6) + ' ' + (yy - 2), fill: 'none', stroke: '#111', 'stroke-width': 1.4 }, parent);
+      }
+    }
+  }
+
+  function drawBarlineOnSheet(parent, type, x, y1, y2) {
+    var mid = (y1 + y2) / 2;
+    if (type === 'normal') sEl('line', { x1: x, y1: y1, x2: x, y2: y2, stroke: '#111', 'stroke-width': 1.15 }, parent);
+    else if (type === 'double') {
+      sEl('line', { x1: x - 2.6, y1: y1, x2: x - 2.6, y2: y2, stroke: '#111', 'stroke-width': 1.1 }, parent);
+      sEl('line', { x1: x + 1, y1: y1, x2: x + 1, y2: y2, stroke: '#111', 'stroke-width': 1.1 }, parent);
+    } else if (type === 'final') {
+      sEl('line', { x1: x - 4.2, y1: y1, x2: x - 4.2, y2: y2, stroke: '#111', 'stroke-width': 1.1 }, parent);
+      sEl('rect', { x: x - 1.5, y: y1, width: 3.4, height: y2 - y1, fill: '#111' }, parent);
+    } else if (type === 'repeat-start') {
+      sEl('rect', { x: x, y: y1, width: 3.4, height: y2 - y1, fill: '#111' }, parent);
+      sEl('line', { x1: x + 5.2, y1: y1, x2: x + 5.2, y2: y2, stroke: '#111', 'stroke-width': 1.1 }, parent);
+      sEl('circle', { cx: x + 9.4, cy: mid - LINE_GAP / 2, r: 1.7, fill: '#111' }, parent);
+      sEl('circle', { cx: x + 9.4, cy: mid + LINE_GAP / 2, r: 1.7, fill: '#111' }, parent);
+    } else if (type === 'repeat-end') {
+      sEl('rect', { x: x - 3.4, y: y1, width: 3.4, height: y2 - y1, fill: '#111' }, parent);
+      sEl('line', { x1: x - 5.2, y1: y1, x2: x - 5.2, y2: y2, stroke: '#111', 'stroke-width': 1.1 }, parent);
+      sEl('circle', { cx: x - 9.4, cy: mid - LINE_GAP / 2, r: 1.7, fill: '#111' }, parent);
+      sEl('circle', { cx: x - 9.4, cy: mid + LINE_GAP / 2, r: 1.7, fill: '#111' }, parent);
+    } else if (type === 'repeat-both') {
+      sEl('rect', { x: x - 1.6, y: y1, width: 3.2, height: y2 - y1, fill: '#111' }, parent);
+      sEl('line', { x1: x - 4.4, y1: y1, x2: x - 4.4, y2: y2, stroke: '#111', 'stroke-width': 1 }, parent);
+      sEl('line', { x1: x + 4.4, y1: y1, x2: x + 4.4, y2: y2, stroke: '#111', 'stroke-width': 1 }, parent);
+      sEl('circle', { cx: x - 8.4, cy: mid - LINE_GAP / 2, r: 1.6, fill: '#111' }, parent);
+      sEl('circle', { cx: x - 8.4, cy: mid + LINE_GAP / 2, r: 1.6, fill: '#111' }, parent);
+      sEl('circle', { cx: x + 8.4, cy: mid - LINE_GAP / 2, r: 1.6, fill: '#111' }, parent);
+      sEl('circle', { cx: x + 8.4, cy: mid + LINE_GAP / 2, r: 1.6, fill: '#111' }, parent);
+    }
+  }
+
+  function drawSegnoOnSheet(parent, x, y) {
+    var g = sEl('g', { transform: 'translate(' + (x - 10) + ',' + (y - 10) + ') scale(0.84)' }, parent);
+    sEl('path', { d: 'M9.6 5.8 C9.6 3.5 14.2 3.5 14.2 6.2 C14.2 9.4 9.2 13 9.2 16.6 C9.2 19.6 14.2 19.6 14.2 17', fill: 'none', stroke: '#111', 'stroke-width': 2.1, 'stroke-linecap': 'round' }, g);
+    sEl('line', { x1: 6.4, y1: 19.6, x2: 17.6, y2: 4.4, stroke: '#111', 'stroke-width': 1.5 }, g);
+    sEl('circle', { cx: 7.4, cy: 10.4, r: 1.5, fill: '#111' }, g);
+    sEl('circle', { cx: 16.6, cy: 13.6, r: 1.5, fill: '#111' }, g);
+  }
+  function drawCodaOnSheet(parent, x, y) {
+    var g = sEl('g', { transform: 'translate(' + x + ',' + y + ') scale(0.9)' }, parent);
+    sEl('ellipse', { cx: 0, cy: 0, rx: 5.2, ry: 6.8, fill: 'none', stroke: '#111', 'stroke-width': 1.6 }, g);
+    sEl('line', { x1: 0, y1: -9.8, x2: 0, y2: 9.8, stroke: '#111', 'stroke-width': 1.5 }, g);
+    sEl('line', { x1: -8.2, y1: 0, x2: 8.2, y2: 0, stroke: '#111', 'stroke-width': 1.5 }, g);
+  }
+  function drawFermataOnSheet(parent, x, y) {
+    var g = sEl('g', { transform: 'translate(' + (x - 10) + ',' + (y - 14) + ') scale(0.84)' }, parent);
+    sEl('path', { d: 'M3.5 17.5 C6 8.5 18 8.5 20.5 17.5 C17.5 11.2 6.5 11.2 3.5 17.5 Z', fill: '#111' }, g);
+    sEl('circle', { cx: 12, cy: 15.8, r: 2, fill: '#111' }, g);
+  }
+  function drawOrganettoOnSheet(parent, type, x, bottomY) {
+    var topY = bottomY - 12;
+    if (type === 'close') {
+      sEl('path', { d: 'M' + (x - 1) + ' ' + bottomY + ' L' + (x - 1) + ' ' + topY + ' L' + (x + 8) + ' ' + topY, fill: 'none', stroke: '#111', 'stroke-width': 1.9, 'stroke-linecap': 'square' }, parent);
+    } else if (type === 'open') {
+      sEl('path', { d: 'M' + (x - 5) + ' ' + topY + ' L' + x + ' ' + bottomY + ' L' + (x + 5) + ' ' + topY, fill: 'none', stroke: '#111', 'stroke-width': 1.9, 'stroke-linecap': 'round', 'stroke-linejoin': 'miter' }, parent);
+    }
+  }
+  function drawFingerOnSheet(parent, num, x, centerY) {
+    sEl('circle', { cx: x, cy: centerY, r: 6.8, fill: '#ffffff', stroke: '#111', 'stroke-width': 1.2 }, parent);
+    var t = sEl('text', { x: x, y: centerY + 3.4, 'text-anchor': 'middle', 'font-size': 9.5, 'font-weight': 700, 'font-family': 'Arial, sans-serif', fill: '#111' }, parent);
+    t.textContent = num;
+  }
+
+  /* ===== Auto-Scooch Collision Resolver + Full A4 Page SVG Renderer ===== */
+  function xRangesOverlap(a1, a2, b1, b2) { return a1 < b2 && b1 < a2; }
+
+  function computeMeasureWeight(m) {
+    if (!m.items.length) return 1.0;
+    var dense = 0;
+    for (var i = 0; i < m.items.length; i++) {
+      var d = m.items[i].duration;
+      if (d === 'sixtyfourth') dense += 0.35;
+      else if (d === 'thirtysecond') dense += 0.25;
+      else if (d === 'sixteenth') dense += 0.14;
+      else dense += 0.05;
+    }
+    return Math.min(1.65, 0.9 + dense);
+  }
+
+  function renderAll() {
+    var container = document.getElementById('pages-container');
+    container.innerHTML = '';
+    var inner = document.getElementById('zoom-inner');
+    inner.style.transform = 'scale(' + state.zoom + ')';
+    document.getElementById('zoomLabel').textContent = Math.round(state.zoom * 100) + '%';
+
+    var dict = UI[state.lang];
+    var fifths = parseInt(state.score.keySig, 10) || 0;
+    var keyW = Math.abs(fifths) * 9.5;
+    var mGlobalNum = 1;
+
+    for (var pIdx = 0; pIdx < state.score.pages.length; pIdx++) {
+      var page = state.score.pages[pIdx];
+      var pDiv = document.createElement('div');
+      pDiv.className = 'sheet-page';
+
+      var svg = sEl('svg', {
+        xmlns: SVG_NS,
+        width: String(PAGE_W),
+        height: String(PAGE_H),
+        viewBox: '0 0 ' + PAGE_W + ' ' + PAGE_H
+      });
+
+      // White sheet background
+      sEl('rect', { x: 0, y: 0, width: PAGE_W, height: PAGE_H, fill: '#ffffff' }, svg);
+
+      var contentTop = pIdx === 0 ? 112 : 44;
+      var contentBottom = PAGE_H - 34;
+
+      // ===== PAGE 1 HEADER ONLY =====
+      if (pIdx === 0) {
+        drawPageHeader(svg, dict);
+      }
+
+      // ===== DYNAMIC VERTICAL AUTO-SCOOCH FOR ALL ROWS ON PAGE =====
+      var nRows = page.rows.length;
+      var rowMeta = [];
+      for (var rIdx = 0; rIdx < nRows; rIdx++) {
+        rowMeta.push(estimateRowExtent(page.rows[rIdx], fifths, pIdx === 0 && rIdx === 0, mGlobalNum));
+        mGlobalNum += page.rows[rIdx].measures.length;
+      }
+
+      var totalNeed = 0;
+      for (var i = 0; i < nRows; i++) {
+        totalNeed += rowMeta[i].above + STAFF_H + rowMeta[i].below;
+      }
+      var availH = contentBottom - contentTop;
+      var rowGap = nRows > 1 ? Math.max(8, (availH - totalNeed) / (nRows - 1)) : 0;
+      var vScale = 1;
+      if (totalNeed > availH && availH > 0) {
+        vScale = Math.max(0.72, availH / totalNeed);
+        rowGap = 4;
+      }
+
+      var cursorY = contentTop;
+      for (var ri = 0; ri < nRows; ri++) {
+        var meta = rowMeta[ri];
+        var staffTop = cursorY + meta.above * vScale;
+        renderRow(svg, page.rows[ri], meta, staffTop, fifths, keyW, pIdx === 0 && ri === 0, meta.firstNum);
+        cursorY = staffTop + STAFF_H + meta.below * vScale + rowGap;
+      }
+
+      // Page number at bottom center
+      var pgTxt = sEl('text', {
+        x: PAGE_W / 2, y: PAGE_H - 16, 'text-anchor': 'middle',
+        'font-size': 11.5, 'font-family': 'Times New Roman, serif', fill: '#111'
+      }, svg);
+      pgTxt.textContent = String(pIdx + 1);
+
+      pDiv.appendChild(svg);
+      container.appendChild(pDiv);
+    }
+
+    syncUIState();
+  }
+
+  function drawPageHeader(svg, dict) {
+    // Style (left top)
+    var styleG = sEl('g', { style: 'cursor:pointer' }, svg);
+    var styleT = sEl('text', {
+      x: MARGIN_X, y: 40, 'font-size': 12.5, 'font-weight': 700,
+      'font-family': 'Times New Roman, serif', 'letter-spacing': '0.05em',
+      fill: state.score.style ? '#111' : '#a1a1aa'
+    }, styleG);
+    styleT.textContent = state.score.style ? state.score.style.toUpperCase() : dict.phStyle;
+    attachDoubleTap(styleG, 'hdr-style', null, function() { openHeaderModal('style'); });
+
+    // Tempo (left below style)
+    var tempoG = sEl('g', { style: 'cursor:pointer' }, svg);
+    var tempoT = sEl('text', {
+      x: MARGIN_X, y: 60, 'font-size': 13, 'font-weight': 700,
+      'font-family': 'Times New Roman, serif',
+      fill: state.score.tempoText ? '#111' : '#a1a1aa'
+    }, tempoG);
+    tempoT.textContent = state.score.tempoText || dict.phTempo;
+    attachDoubleTap(tempoG, 'hdr-tempo', null, function() { openHeaderModal('tempoText'); });
+
+    // Title (centered bold)
+    var titleG = sEl('g', { style: 'cursor:pointer' }, svg);
+    var titleT = sEl('text', {
+      x: PAGE_W / 2, y: 58, 'text-anchor': 'middle',
+      'font-size': 26, 'font-weight': 700, 'letter-spacing': '0.04em',
+      'font-family': 'Times New Roman, serif',
+      fill: state.score.title ? '#111' : '#a1a1aa'
+    }, titleG);
+    titleT.textContent = state.score.title ? state.score.title.toUpperCase() : dict.phTitle;
+    attachDoubleTap(titleG, 'hdr-title', null, function() { openHeaderModal('title'); });
+
+    // Composer (right)
+    var compG = sEl('g', { style: 'cursor:pointer' }, svg);
+    var compT = sEl('text', {
+      x: PAGE_W - MARGIN_X, y: 42, 'text-anchor': 'end',
+      'font-size': 13.5, 'font-family': 'Times New Roman, serif',
+      fill: state.score.composer ? '#111' : '#a1a1aa'
+    }, compG);
+    compT.textContent = state.score.composer || dict.phComposer;
+    attachDoubleTap(compG, 'hdr-comp', null, function() { openHeaderModal('composer'); });
+  }
+
+  function estimateRowExtent(row, fifths, isFirst, firstNum) {
+    var above = 34;
+    var below = 28;
+    var hasVolta = false, hasSec = false, hasOrg = false, hasFinger = false, hasChord = false;
+    for (var i = 0; i < row.measures.length; i++) {
+      var m = row.measures[i];
+      if (m.voltaText) hasVolta = true;
+      if (m.section || m.segno || m.coda || m.annotations.length) hasSec = true;
+      if (m.organetto) hasOrg = true;
+      if (m.chords.length) hasChord = true;
+      for (var j = 0; j < m.items.length; j++) {
+        var it = m.items[j];
+        if (it.organetto) hasOrg = true;
+        if (it.finger) hasFinger = true;
+        if (it.type === 'note') {
+          var d = diatonicOf(it.step, it.octave);
+          if (d > 8) above = Math.max(above, 30 + (d - 8) * 5);
+          if (d < 0) below = Math.max(below, 28 + (-d) * 5);
+        }
+      }
+    }
+    if (hasOrg) above += 12;
+    if (hasFinger) above += 12;
+    if (hasVolta) above += 16;
+    if (hasSec) above += 14;
+    if (hasChord) below += 16;
+    return { above: above, below: below, firstNum: firstNum };
+  }
+
+  function renderRow(svg, row, meta, staffTop, fifths, keyW, isFirstSystem, firstNum) {
+    var x0 = MARGIN_X;
+    var y1 = staffTop;
+    var y2 = staffTop + STAFF_H;
+    var clefW = 36;
+    var timeW = isFirstSystem ? 22 : 0;
+    var hdrW = clefW + keyW + timeW;
+
+    // 5 staff lines
+    for (var i = 0; i < 5; i++) {
+      sEl('line', { x1: x0, y1: y1 + i * LINE_GAP, x2: x0 + STAFF_W, y2: y1 + i * LINE_GAP, stroke: '#111', 'stroke-width': 0.9 }, svg);
+    }
+    sEl('line', { x1: x0 + 0.5, y1: y1, x2: x0 + 0.5, y2: y2, stroke: '#111', 'stroke-width': 1.15 }, svg);
+    drawTrebleClef(svg, x0 + 4, staffTop);
+
+    // Key Signature (all 15)
+    if (fifths > 0) {
+      for (var s = 0; s < fifths; s++) {
+        drawAccGlyph(svg, 'sharp', x0 + clefW + s * 9.5, diatonicToY(TREBLE_SHARP_D[s], staffTop), 0.85);
+      }
+    } else if (fifths < 0) {
+      for (var f = 0; f < -fifths; f++) {
+        drawAccGlyph(svg, 'flat', x0 + clefW + f * 9.5, diatonicToY(TREBLE_FLAT_D[f], staffTop), 0.85);
+      }
+    }
+
+    // Time Signature on first system only
+    if (isFirstSystem) {
+      var tx = x0 + clefW + keyW + 10;
+      var ts = state.score.timeSig;
+      if (ts === 'C' || ts === '2/2') {
+        var ct = sEl('text', { x: tx, y: y1 + 24, 'text-anchor': 'middle', 'font-size': 24, 'font-weight': 800, 'font-family': 'Times New Roman, serif', fill: '#111' }, svg);
+        ct.textContent = 'C';
+        if (ts === '2/2') sEl('line', { x1: tx, y1: y1 + 6, x2: tx, y2: y1 + 28, stroke: '#111', 'stroke-width': 1.4 }, svg);
+      } else {
+        var parts = ts.split('/');
+        var tn = sEl('text', { x: tx, y: y1 + 15, 'text-anchor': 'middle', 'font-size': 19, 'font-weight': 800, 'font-family': 'Times New Roman, serif', fill: '#111' }, svg);
+        tn.textContent = parts[0];
+        var td = sEl('text', { x: tx, y: y1 + 32, 'text-anchor': 'middle', 'font-size': 19, 'font-weight': 800, 'font-family': 'Times New Roman, serif', fill: '#111' }, svg);
+        td.textContent = parts[1];
+      }
+    }
+
+    if (firstNum > 1) {
+      var mn = sEl('text', { x: x0 + 1, y: y1 - 7, 'font-size': 10, 'font-family': 'Times New Roman, serif', fill: '#111' }, svg);
+      mn.textContent = String(firstNum);
+    }
+
+    // Weighted proportional horizontal bar widths inside this row ONLY!
+    var weights = row.measures.map(computeMeasureWeight);
+    var totalW = weights.reduce(function(a, b) { return a + b; }, 0);
+    var usableW = STAFF_W - hdrW;
+    var barX = [];
+    var barW = [];
+    var cx = x0 + hdrW;
+    for (var bi = 0; bi < row.measures.length; bi++) {
+      var bw = (weights[bi] / totalW) * usableW;
+      barX.push(cx);
+      barW.push(bw);
+      cx += bw;
+    }
+
+    var capQ = barCapQ(state.score.timeSig);
+    var bgVal = ratVal(beamGroupQ(state.score.timeSig));
+    var aboveBoxes = []; // { x1, x2, topY } for vertical collision resolution!
+
+    function pushBox(x1, x2, topY) { aboveBoxes.push({ x1: x1, x2: x2, topY: topY }); }
+    function getRoofY(x1, x2, baseTop) {
+      var roof = baseTop;
+      for (var k = 0; k < aboveBoxes.length; k++) {
+        var b = aboveBoxes[k];
+        if (xRangesOverlap(x1, x2, b.x1, b.x2) && b.topY < roof) roof = b.topY;
+      }
+      return roof;
+    }
+
+    // First pass: notes, barlines, selection highlight, organetto bellows -> fingerings -> fermatas
+    for (var bIdx = 0; bIdx < row.measures.length; bIdx++) {
+      (function(m, mx, bw, idx) {
+        var isActive = m.id === state.activeMeasureId;
+        if (isActive) {
+          sEl('rect', { class: 'no-print', x: mx + 1, y: y1 - 2, width: bw - 2, height: STAFF_H + 4, fill: 'rgba(29,78,216,0.08)', stroke: 'rgba(29,78,216,0.5)', 'stroke-width': 1 }, svg);
+        }
+
+        // Strict click behavior: clicking empty staff space ONLY selects the measure!
+        var hit = sEl('rect', { x: mx, y: y1 - 14, width: bw, height: STAFF_H + 38, fill: 'transparent', style: 'cursor:pointer' }, svg);
+        hit.addEventListener('click', function(e) {
+          e.stopPropagation();
+          state.activeMeasureId = m.id;
+          state.selectedNoteId = null;
+          state.selectedChordId = null;
+          renderAll();
+        });
+
+        if (m.barlineStart !== 'normal') drawBarlineOnSheet(svg, m.barlineStart, mx, y1, y2);
+        drawBarlineOnSheet(svg, m.barlineEnd || 'normal', mx + bw, y1, y2);
+
+        var padL = m.barlineStart === 'repeat-start' ? 20 : 14;
+        var padR = (m.barlineEnd === 'repeat-end' || m.barlineEnd === 'repeat-both') ? 18 : 10;
+        var areaW = Math.max(16, bw - padL - padR);
+
+        // Track beat-1 x for measure-level organetto mark
+        var beat1X = mx + padL + 4;
+        var lowEnv = y2;
+
+        if (m.items.length === 0) {
+          if (isActive && !state.selectedNoteId) {
+            sEl('line', { class: 'no-print', x1: mx + padL, y1: y1 + 2, x2: mx + padL, y2: y2 - 2, stroke: '#1d4ed8', 'stroke-width': 2 }, svg);
+          }
+          if (m.organetto) {
+            var oY = Math.min(y1 - 8, getRoofY(beat1X - 8, beat1X + 12, y1 - 8));
+            drawOrganettoOnSheet(svg, m.organetto, beat1X, oY);
+            pushBox(beat1X - 8, beat1X + 12, oY - 14);
+          }
+          if (m.fermata) {
+            var fY = getRoofY(mx + bw / 2 - 10, mx + bw / 2 + 10, y1 - 6);
+            drawFermataOnSheet(svg, mx + bw / 2, fY);
+            pushBox(mx + bw / 2 - 10, mx + bw / 2 + 10, fY - 12);
+          }
+        } else {
+          // Square-root proportional spacing inside the bar (dense runs get breathing room!)
+          var weightsIn = [];
+          var sumW = 0;
+          var startQ = 0;
+          for (var ii = 0; ii < m.items.length; ii++) {
+            var it = m.items[ii];
+            var q = ratVal(itemQ(it));
+            var wi = Math.sqrt(Math.max(0.06, q)) + (it.accidental ? 0.28 : 0);
+            weightsIn.push({ it: it, w: wi, startQ: startQ, q: q });
+            sumW += wi;
+            startQ += q;
+          }
+          var usedQ = rat(Math.round(startQ * DIVISIONS), DIVISIONS);
+          var posArr = [];
+          var runX = mx + padL;
+          for (var pi = 0; pi < weightsIn.length; pi++) {
+            var rec = weightsIn[pi];
+            var slotW = (rec.w / Math.max(sumW, Math.sqrt(ratVal(capQ)))) * areaW;
+            var nx = runX + (rec.it.accidental ? 9 : 4);
+            runX += slotW;
+            if (rec.it.type === 'note') {
+              var d = diatonicOf(rec.it.step, rec.it.octave);
+              rec.it._d = d;
+              rec.it._y = diatonicToY(d, staffTop);
+              rec.it._stemUp = d < 4;
+              if (rec.it._y + 8 > lowEnv) lowEnv = rec.it._y + 8;
+            }
+            posArr.push({ it: rec.it, x: nx, startQ: rec.startQ });
+          }
+
+          // Render beamed groups & single items
+          var i = 0;
+          while (i < posArr.length) {
+            var p0 = posArr[i];
+            var canB = p0.it.type === 'note' && DUR_FLAGS[p0.it.duration] && !p0.it.tuplet;
+            if (canB) {
+              var grpIdx = Math.floor(p0.startQ / bgVal + 1e-6);
+              var grp = [p0];
+              var j = i + 1;
+              while (j < posArr.length && posArr[j].it.type === 'note' && DUR_FLAGS[posArr[j].it.duration] &&
+                     !posArr[j].it.tuplet && Math.floor(posArr[j].startQ / bgVal + 1e-6) === grpIdx) {
+                grp.push(posArr[j]); j++;
+              }
+              if (grp.length >= 2) {
+                drawBeamGroup(svg, grp, m, staffTop, pushBox);
+                i = j; continue;
+              }
+            }
+            drawSingleItem(svg, p0.it, p0.x, m, staffTop, pushBox);
+            i++;
+          }
+
+          // Measure-level organetto at beat 1
+          if (m.organetto) {
+            var bx1 = posArr[0].x;
+            var by = getRoofY(bx1 - 8, bx1 + 12, y1 - 8) - 4;
+            drawOrganettoOnSheet(svg, m.organetto, bx1, by);
+            pushBox(bx1 - 8, bx1 + 12, by - 14);
+          }
+
+          // Auto-scooch per-note Organetto bellows FIRST, then circled Fingering ABOVE bellows, then Fermata!
+          for (var oi = 0; oi < posArr.length; oi++) {
+            var np = posArr[oi];
+            if (np.it.organetto) {
+              var oy = getRoofY(np.x - 8, np.x + 12, y1 - 8) - 4;
+              drawOrganettoOnSheet(svg, np.it.organetto, np.x, oy);
+              pushBox(np.x - 8, np.x + 12, oy - 14);
+            }
+          }
+          for (var fi = 0; fi < posArr.length; fi++) {
+            var fp = posArr[fi];
+            if (fp.it.finger) {
+              var fy = getRoofY(fp.x - 9, fp.x + 9, y1 - 8) - 10;
+              drawFingerOnSheet(svg, fp.it.finger, fp.x, fy);
+              pushBox(fp.x - 9, fp.x + 9, fy - 9);
+            }
+          }
+          for (var fmi = 0; fmi < posArr.length; fmi++) {
+            var fmp = posArr[fmi];
+            if (fmp.it.fermata) {
+              var fmy = getRoofY(fmp.x - 10, fmp.x + 10, y1 - 8) - 2;
+              drawFermataOnSheet(svg, fmp.x, fmy);
+              pushBox(fmp.x - 10, fmp.x + 10, fmy - 13);
+            }
+          }
+
+          // Tuplet brackets
+          var ti = 0;
+          while (ti < posArr.length) {
+            var tup = posArr[ti].it.tuplet;
+            if (tup === 3 || tup === 6 || tup === 9) {
+              var tg = [posArr[ti]];
+              var tk = ti + 1;
+              while (tk < posArr.length && posArr[tk].it.tuplet === tup && tg.length < tup) { tg.push(posArr[tk]); tk++; }
+              if (tg.length >= 2) {
+                var xL = tg[0].x - 5, xR = tg[tg.length - 1].x + 5, midX = (xL + xR) / 2;
+                var ty = getRoofY(xL, xR, y1 - 8) - 6;
+                sEl('path', { d: 'M' + xL + ' ' + (ty + 4) + ' L' + xL + ' ' + ty + ' L' + (midX - 7) + ' ' + ty + ' M' + (midX + 7) + ' ' + ty + ' L' + xR + ' ' + ty + ' L' + xR + ' ' + (ty + 4), fill: 'none', stroke: '#111', 'stroke-width': 0.9 }, svg);
+                var tt = sEl('text', { x: midX, y: ty + 3.2, 'text-anchor': 'middle', 'font-size': 10, 'font-style': 'italic', 'font-family': 'Times New Roman, serif', fill: '#111' }, svg);
+                tt.textContent = String(tup);
+                pushBox(xL, xR, ty - 6);
+              }
+              ti = tk; continue;
+            }
+            ti++;
+          }
+
+          // Ties
+          for (var z = 0; z < posArr.length; z++) {
+            var a = posArr[z];
+            if (a.it.type !== 'note' || !a.it.tie) continue;
+            var b = posArr[z + 1];
+            var dir = a.it._stemUp ? 1 : -1;
+            var sy = a.it._y + dir * 6;
+            if (b && b.it.type === 'note' && b.it.step === a.it.step && b.it.octave === a.it.octave) {
+              sEl('path', { d: 'M' + (a.x + 4) + ' ' + sy + ' Q' + ((a.x + b.x) / 2) + ' ' + (sy + dir * 9) + ' ' + (b.x - 4) + ' ' + sy, fill: 'none', stroke: '#111', 'stroke-width': 1.2 }, svg);
+            } else if (!b) {
+              sEl('path', { d: 'M' + (a.x + 4) + ' ' + sy + ' Q' + ((a.x + mx + bw) / 2) + ' ' + (sy + dir * 8) + ' ' + (mx + bw + 5) + ' ' + sy, fill: 'none', stroke: '#111', 'stroke-width': 1.2 }, svg);
+            }
+          }
+
+          if (isActive && !state.selectedNoteId && ratCmp(usedQ, capQ) < 0) {
+            var curX = Math.min(mx + bw - 6, runX + 2);
+            sEl('line', { class: 'no-print', x1: curX, y1: y1 + 2, x2: curX, y2: y2 - 2, stroke: '#1d4ed8', 'stroke-width': 2 }, svg);
+          }
+        }
+
+        // Chords (default BELOW staff, draggable)
+        for (var ci = 0; ci < m.chords.length; ci++) {
+          (function(ch) {
+            var chX = mx + ch.pos * bw;
+            var above = ch.above !== undefined ? ch.above : state.score.chordsAbove;
+            var chY = above ? (getRoofY(chX - 4, chX + 26, y1 - 8) - 5) : (Math.max(y2, lowEnv) + 20);
+            var isSelC = ch.id === state.selectedChordId;
+            var cg = sEl('g', { style: 'cursor:pointer' }, svg);
+            if (isSelC) {
+              sEl('rect', { class: 'no-print', x: chX - 4, y: chY - 14, width: Math.max(20, ch.text.length * 8.2 + 8), height: 18, rx: 3, fill: 'rgba(217,119,6,0.2)', stroke: '#d97706', 'stroke-width': 1 }, cg);
+            }
+            var ct = sEl('text', { x: chX, y: chY, 'font-size': 15, 'font-family': 'Times New Roman, serif', fill: '#111' }, cg);
+            ct.textContent = ch.text;
+            if (above) pushBox(chX - 4, chX + ch.text.length * 8 + 4, chY - 15);
+            attachDoubleTap(cg, 'chord-' + ch.id, function() {
+              state.activeMeasureId = m.id; state.selectedChordId = ch.id; state.selectedNoteId = null; renderAll();
+            }, function() {
+              state.activeMeasureId = m.id; state.selectedChordId = ch.id; openChordModal(m, ch);
+            });
+          })(m.chords[ci]);
+        }
+      })(row.measures[bIdx], barX[bIdx], barW[bIdx], bIdx);
+    }
+
+    // Second pass: VOLTA BRACKETS (auto-scooch above ALL spanned measures!)
+    for (var vi = 0; vi < row.measures.length; vi++) {
+      (function(m, mx, bw, idx) {
+        if (!m.voltaText) return;
+        var span = Math.max(1, Math.min(row.measures.length - idx, m.voltaSpan || 1));
+        var endIdx = idx + span - 1;
+        var xR = barX[endIdx] + barW[endIdx] - 2;
+        var xL = mx + 2;
+        var vy = getRoofY(xL, xR, y1 - 10) - 16;
+        var vg = sEl('g', { style: 'cursor:pointer' }, svg);
+        var pathD = 'M' + xL + ' ' + (vy + 12) + ' L' + xL + ' ' + vy + ' L' + xR + ' ' + vy;
+        if (!m.voltaOpenRight) pathD += ' L' + xR + ' ' + (vy + 12);
+        sEl('path', { d: pathD, fill: 'none', stroke: '#111', 'stroke-width': 1.25 }, vg);
+        var vt = sEl('text', { x: xL + 5, y: vy + 12, 'font-size': 11.5, 'font-weight': 700, 'font-family': 'Times New Roman, serif', fill: '#111' }, vg);
+        vt.textContent = m.voltaText;
+        pushBox(xL, xR, vy - 4);
+        attachDoubleTap(vg, 'volta-' + m.id, function() {
+          state.activeMeasureId = m.id; state.selectedNoteId = null; state.selectedChordId = null; renderAll();
+        }, function() {
+          openVoltaModal(m);
+        });
+      })(row.measures[vi], barX[vi], barW[vi], vi);
+    }
+
+    // Third pass: Section letters, Segno, Coda, Text annotations (top band, zero overlap!)
+    for (var si = 0; si < row.measures.length; si++) {
+      (function(m, mx, bw) {
+        var lx = mx + 3;
+        if (m.section) {
+          var sy = getRoofY(lx, lx + 16, y1 - 12) - 4;
+          var st = sEl('text', { x: lx, y: sy, 'font-size': 15, 'font-weight': 700, 'font-family': 'Times New Roman, serif', fill: '#111' }, svg);
+          st.textContent = m.section;
+          pushBox(lx, lx + 16, sy - 14);
+          lx += 18;
+        }
+        if (m.segno) {
+          var sgy = getRoofY(lx, lx + 16, y1 - 12) - 10;
+          drawSegnoOnSheet(svg, lx + 8, sgy);
+          pushBox(lx, lx + 18, sgy - 10);
+          lx += 20;
+        }
+        if (m.coda) {
+          var cgy = getRoofY(lx, lx + 16, y1 - 12) - 10;
+          drawCodaOnSheet(svg, lx + 8, cgy);
+          pushBox(lx, lx + 18, cgy - 10);
+        }
+        for (var ai = 0; ai < m.annotations.length; ai++) {
+          (function(an) {
+            var ax = mx + bw - 4;
+            var aw = an.text.length * 6.5;
+            var ay = getRoofY(ax - aw, ax, y1 - 12) - 4;
+            var ag = sEl('g', { style: 'cursor:pointer' }, svg);
+            var at = sEl('text', { x: ax, y: ay, 'text-anchor': 'end', 'font-size': 11, 'font-weight': 700, 'font-family': 'Times New Roman, serif', fill: '#111' }, ag);
+            at.textContent = an.text;
+            pushBox(ax - aw, ax, ay - 12);
+            attachDoubleTap(ag, 'ann-' + an.id, function() {
+              state.activeMeasureId = m.id; renderAll();
+            }, function() {
+              openTextModal(m, an);
+            });
+          })(m.annotations[ai]);
+        }
+      })(row.measures[si], barX[si], barW[si]);
+    }
+  }
+
+  function drawLedger(parent, d, x, staffTop) {
+    if (d <= -2) for (var i = -2; i >= d; i -= 2) sEl('line', { x1: x - 8.5, y1: diatonicToY(i, staffTop), x2: x + 8.5, y2: diatonicToY(i, staffTop), stroke: '#111', 'stroke-width': 1 }, parent);
+    if (d >= 10) for (var j = 10; j <= d; j += 2) sEl('line', { x1: x - 8.5, y1: diatonicToY(j, staffTop), x2: x + 8.5, y2: diatonicToY(j, staffTop), stroke: '#111', 'stroke-width': 1 }, parent);
+  }
+
+  function drawSingleItem(svg, it, x, m, staffTop, pushBox) {
+    var isSel = it.id === state.selectedNoteId;
+    var g = sEl('g', { style: 'cursor:pointer' }, svg);
+    if (it.type === 'rest') {
+      if (isSel) sEl('rect', { class: 'no-print', x: x - 9, y: staffTop + 4, width: 18, height: 28, rx: 4, fill: 'rgba(217,119,6,0.2)', stroke: '#d97706', 'stroke-width': 1 }, g);
+      drawRestOnSheet(g, it.duration, x, staffTop);
+      if (it.dot) sEl('circle', { cx: x + 9, cy: staffTop + 12, r: 1.9, fill: '#111' }, g);
+    } else {
+      drawLedger(g, it._d, x, staffTop);
+      if (it.accidental) drawAccGlyph(g, it.accidental, x - 11.5, it._y, 0.88);
+      if (isSel) sEl('circle', { class: 'no-print', cx: x, cy: it._y, r: 10, fill: 'rgba(217,119,6,0.22)', stroke: '#d97706', 'stroke-width': 1.2 }, g);
+
+      var hollow = it.duration === 'whole' || it.duration === 'half';
+      sEl('ellipse', {
+        cx: x, cy: it._y, rx: it.duration === 'whole' ? 6.2 : 5.2, ry: 3.6,
+        fill: hollow ? '#ffffff' : '#111111', stroke: '#111111', 'stroke-width': hollow ? 1.9 : 0.6,
+        transform: it.duration === 'whole' ? '' : ('rotate(-22 ' + x + ' ' + it._y + ')')
+      }, g);
+      if (it.dot) sEl('circle', { cx: x + 9.2, cy: (it._d % 2 === 0 ? it._y - 2.6 : it._y), r: 1.9, fill: '#111' }, g);
+
+      var topY = it._y - 5;
+      if (it.duration !== 'whole') {
+        var sx = it._stemUp ? x + 4.5 : x - 4.5;
+        var flags = DUR_FLAGS[it.duration] || 0;
+        var stemLen = 26 + Math.max(0, flags - 2) * 5;
+        var sy2 = it._stemUp ? it._y - stemLen : it._y + stemLen;
+        sEl('line', { x1: sx, y1: it._y, x2: sx, y2: sy2, stroke: '#111', 'stroke-width': 1.2 }, g);
+        topY = Math.min(topY, sy2);
+        for (var f = 0; f < flags; f++) {
+          var off = it._stemUp ? f * 4.8 : -f * 4.8;
+          var d = it._stemUp
+            ? 'M' + sx + ' ' + (sy2 + off) + ' C' + (sx + 7.2) + ' ' + (sy2 + off + 3.2) + ' ' + (sx + 7.6) + ' ' + (sy2 + off + 8.6) + ' ' + (sx + 3.2) + ' ' + (sy2 + off + 12) + ' C' + (sx + 5.6) + ' ' + (sy2 + off + 8.4) + ' ' + (sx + 5.2) + ' ' + (sy2 + off + 5.4) + ' ' + sx + ' ' + (sy2 + off + 3.4) + ' Z'
+            : 'M' + sx + ' ' + (sy2 + off) + ' C' + (sx + 7.2) + ' ' + (sy2 + off - 3.2) + ' ' + (sx + 7.6) + ' ' + (sy2 + off - 8.6) + ' ' + (sx + 3.2) + ' ' + (sy2 + off - 12) + ' C' + (sx + 5.6) + ' ' + (sy2 + off - 8.4) + ' ' + (sx + 5.2) + ' ' + (sy2 + off - 5.4) + ' ' + sx + ' ' + (sy2 + off - 3.4) + ' Z';
+          sEl('path', { d: d, fill: '#111' }, g);
+        }
+      }
+      pushBox(x - 7, x + 7, topY);
+    }
+    g.addEventListener('click', function(e) {
+      e.stopPropagation();
+      state.activeMeasureId = m.id;
+      state.selectedNoteId = it.id;
+      state.selectedChordId = null;
+      renderAll();
+    });
+  }
+
+  function drawBeamGroup(svg, group, m, staffTop, pushBox) {
+    var sumD = 0;
+    for (var i = 0; i < group.length; i++) sumD += group[i].it._d;
+    var stemUp = (sumD / group.length) < 4;
+    var sOff = stemUp ? 4.5 : -4.5;
+    var maxFlags = 1;
+    for (var j = 0; j < group.length; j++) {
+      var fl = DUR_FLAGS[group[j].it.duration] || 1;
+      if (fl > maxFlags) maxFlags = fl;
+    }
+    var extra = Math.max(0, maxFlags - 2) * 5;
+    var baseY = stemUp
+      ? Math.min.apply(null, group.map(function(g) { return g.it._y; })) - (26 + extra)
+      : Math.max.apply(null, group.map(function(g) { return g.it._y; })) + (26 + extra);
+
+    for (var k = 0; k < group.length; k++) {
+      (function(p) {
+        p.it._stemUp = stemUp;
+        var isSel = p.it.id === state.selectedNoteId;
+        var g = sEl('g', { style: 'cursor:pointer' }, svg);
+        drawLedger(g, p.it._d, p.x, staffTop);
+        if (p.it.accidental) drawAccGlyph(g, p.it.accidental, p.x - 11.5, p.it._y, 0.88);
+        if (isSel) sEl('circle', { class: 'no-print', cx: p.x, cy: p.it._y, r: 10, fill: 'rgba(217,119,6,0.22)', stroke: '#d97706', 'stroke-width': 1.2 }, g);
+        sEl('ellipse', { cx: p.x, cy: p.it._y, rx: 5.2, ry: 3.6, fill: '#111', transform: 'rotate(-22 ' + p.x + ' ' + p.it._y + ')' }, g);
+        if (p.it.dot) sEl('circle', { cx: p.x + 9.2, cy: (p.it._d % 2 === 0 ? p.it._y - 2.6 : p.it._y), r: 1.9, fill: '#111' }, g);
+        sEl('line', { x1: p.x + sOff, y1: p.it._y, x2: p.x + sOff, y2: baseY, stroke: '#111', 'stroke-width': 1.2 }, g);
+        pushBox(p.x - 6, p.x + 6, Math.min(p.it._y - 5, baseY));
+        g.addEventListener('click', function(e) {
+          e.stopPropagation();
+          state.activeMeasureId = m.id; state.selectedNoteId = p.it.id; state.selectedChordId = null; renderAll();
+        });
+      })(group[k]);
+    }
+
+    for (var lvl = 1; lvl <= maxFlags; lvl++) {
+      var yOff = (lvl - 1) * 5.2 * (stemUp ? 1 : -1);
+      var by = stemUp ? baseY + yOff : baseY - 3.4 + yOff;
+      var a = 0;
+      while (a < group.length) {
+        if ((DUR_FLAGS[group[a].it.duration] || 1) >= lvl) {
+          var b = a;
+          while (b + 1 < group.length && (DUR_FLAGS[group[b + 1].it.duration] || 1) >= lvl) b++;
+          if (a === b) {
+            var x1 = group[a].x + sOff;
+            var x2 = a === group.length - 1 ? x1 - 7.5 : x1 + 7.5;
+            sEl('rect', { x: Math.min(x1, x2), y: by, width: Math.abs(x2 - x1), height: 3.2, fill: '#111' }, svg);
+          } else {
+            sEl('rect', { x: group[a].x + sOff - 0.5, y: by, width: (group[b].x - group[a].x) + 1, height: 3.3, fill: '#111' }, svg);
+          }
+          a = b + 1;
+        } else a++;
+      }
+    }
+  }
+
+  /* ===== Time Signature Auto-Reflow ===== */
+  function decomposeQ(q) {
+    var out = [], rem = q;
+    var cands = [
+      { d: 'whole', dot: true, q: rat(6, 1) }, { d: 'whole', dot: false, q: rat(4, 1) },
+      { d: 'half', dot: true, q: rat(3, 1) }, { d: 'half', dot: false, q: rat(2, 1) },
+      { d: 'quarter', dot: true, q: rat(3, 2) }, { d: 'quarter', dot: false, q: rat(1, 1) },
+      { d: 'eighth', dot: true, q: rat(3, 4) }, { d: 'eighth', dot: false, q: rat(1, 2) },
+      { d: 'sixteenth', dot: true, q: rat(3, 8) }, { d: 'sixteenth', dot: false, q: rat(1, 4) },
+      { d: 'thirtysecond', dot: true, q: rat(3, 16) }, { d: 'thirtysecond', dot: false, q: rat(1, 8) },
+      { d: 'sixtyfourth', dot: false, q: rat(1, 16) }
+    ];
+    var guard = 0;
+    while (ratCmp(rem, rat(0, 1)) > 0 && guard++ < 16) {
+      var found = null;
+      for (var i = 0; i < cands.length; i++) if (ratCmp(cands[i].q, rem) <= 0) { found = cands[i]; break; }
+      if (!found) break;
+      out.push({ duration: found.d, dot: found.dot });
+      rem = ratSub(rem, found.q);
+    }
+    return out;
+  }
+
+  function reflowTimeSig(newTs) {
+    var oldFlat = flatMeasures();
+    var stream = [];
+    for (var i = 0; i < oldFlat.length; i++) {
+      for (var j = 0; j < oldFlat[i].items.length; j++) stream.push(oldFlat[i].items[j]);
+      oldFlat[i].items = [];
+    }
+    state.score.timeSig = newTs;
+    if (!stream.length) { pushHistory(); renderAll(); return; }
+
+    var cap = barCapQ(newTs), bIdx = 0, used = rat(0, 1);
+    function ensureB(k) {
+      var f = flatMeasures();
+      while (k >= f.length) {
+        var lp = state.score.pages[state.score.pages.length - 1];
+        if (lp.rows.length < 8) lp.rows.push(makeRow(4));
+        else { var nr = []; for (var x = 0; x < 8; x++) nr.push(makeRow(4)); state.score.pages.push({ rows: nr }); }
+        f = flatMeasures();
+      }
+      return f[k];
+    }
+    for (var s = 0; s < stream.length; s++) {
+      var raw = stream[s], rem = itemQ(raw), first = true;
+      while (ratCmp(rem, rat(0, 1)) > 0) {
+        var m = ensureB(bIdx), avail = ratSub(cap, used);
+        if (ratCmp(avail, rat(0, 1)) <= 0) { bIdx++; used = rat(0, 1); continue; }
+        if (ratCmp(rem, avail) <= 0) {
+          if (first) m.items.push(raw);
+          else {
+            var p1 = decomposeQ(rem);
+            for (var a = 0; a < p1.length; a++) m.items.push({ id: uid('n'), type: raw.type, step: raw.step, octave: raw.octave, duration: p1[a].duration, dot: p1[a].dot, tie: a < p1.length - 1 ? true : !!raw.tie, accidental: '', tuplet: 0, finger: '', organetto: '', fermata: false });
+          }
+          used = ratAdd(used, rem); rem = rat(0, 1);
+          if (ratCmp(used, cap) === 0) { bIdx++; used = rat(0, 1); }
+        } else {
+          var p2 = decomposeQ(avail);
+          for (var b = 0; b < p2.length; b++) m.items.push({ id: uid('n'), type: raw.type, step: raw.step, octave: raw.octave, duration: p2[b].duration, dot: p2[b].dot, tie: raw.type === 'note', accidental: (first && b === 0) ? (raw.accidental || '') : '', tuplet: 0, finger: (first && b === 0) ? (raw.finger || '') : '', organetto: (first && b === 0) ? (raw.organetto || '') : '', fermata: false });
+          rem = ratSub(rem, avail); first = false; bIdx++; used = rat(0, 1);
+        }
+      }
+    }
+    ensureSelection(); pushHistory(); renderAll();
+  }
+
+  /* ===== Universal Modal Helpers ===== */
+  function openModal(html, bindFn) {
+    var back = document.getElementById('modalBack');
+    var box = document.getElementById('modalBox');
+    box.innerHTML = html;
+    back.className = 'modal-back open';
+    if (bindFn) bindFn(box, closeModal);
+  }
+  function closeModal() { document.getElementById('modalBack').className = 'modal-back'; }
+
+  function openHeaderModal(field) {
+    var lbl = field === 'title' ? 'Title' : (field === 'style' ? 'Style / Genre' : (field === 'tempoText' ? 'Tempo Text' : 'Composer'));
+    openModal(
+      '<h3>Edit ' + lbl + '</h3>' +
+      '<input id="mInp" class="modal-input" type="text" value="' + escAttr(state.score[field] || '') + '">' +
+      '<div class="modal-actions"><button id="mCan">Cancel</button><button id="mOk" class="primary">Apply</button></div>',
+      function(box, close) {
+        var inp = box.querySelector('#mInp'); inp.focus(); inp.select();
+        box.querySelector('#mCan').onclick = close;
+        box.querySelector('#mOk').onclick = function() {
+          state.score[field] = inp.value.trim();
+          if (field === 'tempoText') {
+            var mm = state.score.tempoText.match(/(\d{2,3})/);
+            if (mm) state.score.bpm = Math.max(30, Math.min(240, parseInt(mm[1], 10)));
+          }
+          close(); pushHistory(); renderAll();
+        };
+      }
+    );
+  }
+
+  function openVoltaModal(m) {
+    openModal(
+      '<h3>Edit Volta / Ending Bracket</h3>' +
+      '<label class="modal-label">Ending Text / Number (e.g. 1., 2., 1-2, D.S. 1-2 ⊕ POI CODA)</label>' +
+      '<input id="vTxt" class="modal-input" type="text" value="' + escAttr(m.voltaText || '') + '">' +
+      '<div class="modal-row">' +
+      '<label>Span bars: <input id="vSpan" type="number" min="1" max="8" value="' + (m.voltaSpan || 1) + '" class="modal-input" style="width:68px;display:inline;margin:0 0 0 6px"></label>' +
+      '<label style="display:flex;align-items:center;gap:5px;font-size:13px;"><input id="vOpen" type="checkbox"' + (m.voltaOpenRight ? ' checked' : '') + '> Open right end</label>' +
+      '</div>' +
+      '<div class="modal-actions"><button id="vDel" class="btn-danger">Delete</button><button id="vCan">Cancel</button><button id="vOk" class="primary">Apply</button></div>',
+      function(box, close) {
+        var inp = box.querySelector('#vTxt'); inp.focus(); inp.select();
+        box.querySelector('#vCan').onclick = close;
+        box.querySelector('#vDel').onclick = function() { m.voltaText = ''; close(); pushHistory(); renderAll(); };
+        box.querySelector('#vOk').onclick = function() {
+          m.voltaText = inp.value.trim();
+          m.voltaSpan = Math.max(1, Math.min(8, parseInt(box.querySelector('#vSpan').value, 10) || 1));
+          m.voltaOpenRight = !!box.querySelector('#vOpen').checked;
+          close(); pushHistory(); renderAll();
+        };
+      }
+    );
+  }
+
+  function openChordModal(m, ch) {
+    var isAbove = ch.above !== undefined ? ch.above : state.score.chordsAbove;
+    openModal(
+      '<h3>Edit Chord</h3>' +
+      '<input id="cTxt" class="modal-input" type="text" value="' + escAttr(ch.text) + '" placeholder="e.g. C7, A-, F#m7">' +
+      '<div class="modal-presets">' +
+      ['-','7','m7','maj7','dim','#','b'].map(function(s) { return '<button type="button" data-cs="' + s + '" style="min-height:30px;padding:2px 8px">' + s + '</button>'; }).join('') +
+      '</div>' +
+      '<label style="display:flex;align-items:center;gap:6px;font-size:13px;margin-bottom:8px"><input id="cAbv" type="checkbox"' + (isAbove ? ' checked' : '') + '> Place above staff</label>' +
+      '<div class="modal-actions"><button id="cDel" class="btn-danger">Delete</button><button id="cCan">Cancel</button><button id="cOk" class="primary">Apply</button></div>',
+      function(box, close) {
+        var inp = box.querySelector('#cTxt'); inp.focus(); inp.select();
+        var btns = box.querySelectorAll('[data-cs]');
+        for (var i = 0; i < btns.length; i++) btns[i].onclick = function() { inp.value += this.getAttribute('data-cs'); inp.focus(); };
+        box.querySelector('#cCan').onclick = close;
+        box.querySelector('#cDel').onclick = function() { m.chords = m.chords.filter(function(x) { return x.id !== ch.id; }); state.selectedChordId = null; close(); pushHistory(); renderAll(); };
+        box.querySelector('#cOk').onclick = function() {
+          var v = inp.value.trim();
+          if (!v) m.chords = m.chords.filter(function(x) { return x.id !== ch.id; });
+          else { ch.text = v; ch.above = !!box.querySelector('#cAbv').checked; }
+          close(); pushHistory(); renderAll();
+        };
+      }
+    );
+  }
+
+  function openTextModal(m, existingAn) {
+    openModal(
+      '<h3>Measure Text / Repetition Label</h3>' +
+      '<div class="modal-presets">' +
+      TEXT_PRESETS.map(function(p) { return '<button type="button" data-tp="' + escAttr(p) + '" style="min-height:28px;font-size:11px;padding:2px 7px">' + escAttr(p) + '</button>'; }).join('') +
+      '</div>' +
+      '<input id="tTxt" class="modal-input" type="text" value="' + escAttr(existingAn ? existingAn.text : '') + '">' +
+      '<div class="modal-actions">' +
+      (existingAn ? '<button id="tDel" class="btn-danger">Delete</button>' : '') +
+      '<button id="tCan">Cancel</button><button id="tOk" class="primary">Apply</button></div>',
+      function(box, close) {
+        var inp = box.querySelector('#tTxt'); inp.focus();
+        var pbs = box.querySelectorAll('[data-tp]');
+        for (var i = 0; i < pbs.length; i++) pbs[i].onclick = function() { inp.value = this.getAttribute('data-tp'); inp.focus(); };
+        box.querySelector('#tCan').onclick = close;
+        var del = box.querySelector('#tDel');
+        if (del) del.onclick = function() { m.annotations = m.annotations.filter(function(x) { return x.id !== existingAn.id; }); close(); pushHistory(); renderAll(); };
+        box.querySelector('#tOk').onclick = function() {
+          var v = inp.value.trim();
+          if (existingAn) {
+            if (!v) m.annotations = m.annotations.filter(function(x) { return x.id !== existingAn.id; });
+            else existingAn.text = v;
+          } else if (v) m.annotations.push({ id: uid('a'), text: v });
+          close(); pushHistory(); renderAll();
+        };
+      }
+    );
+  }
+
+  function escAttr(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+  /* ===== Insert Item ===== */
+  function insertItem(item) {
+    var m = getActiveMeasure(); if (!m) return;
+    var cap = barCapQ(state.score.timeSig);
+    var used = rat(0, 1);
+    for (var i = 0; i < m.items.length; i++) used = ratAdd(used, itemQ(m.items[i]));
+    var after = ratAdd(used, itemQ(item));
+    if (ratCmp(after, cap) > 0) {
+      toast(UI[state.lang].barFull(ratFmt(ratSub(cap, used))));
+      return;
+    }
+    m.items.push(item);
+    if (ratCmp(after, cap) === 0) {
+      var flat = flatMeasures();
+      for (var k = 0; k < flat.length; k++) {
+        if (flat[k].id === m.id && k + 1 < flat.length) { state.activeMeasureId = flat[k + 1].id; break; }
+      }
+    }
+    pushHistory(); renderAll();
+  }
+
+  /* ===== Web Audio Reed Preview ===== */
+  function stopPlay() {
+    state.playing = false;
+    for (var i = 0; i < state.playTimers.length; i++) clearTimeout(state.playTimers[i]);
+    state.playTimers = [];
+    document.getElementById('btnPlay').textContent = UI[state.lang].btnPlay;
+  }
+  function togglePlay() {
+    if (state.playing) { stopPlay(); return; }
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) { toast('Audio unavailable'); return; }
+      if (!state.audioCtx) state.audioCtx = new AC();
+      var ctx = state.audioCtx;
+      if (ctx.state === 'suspended') ctx.resume();
+      state.playing = true;
+      document.getElementById('btnPlay').textContent = UI[state.lang].btnStop;
+      var secQ = 60 / (state.score.bpm || 120);
+      var fifths = parseInt(state.score.keySig, 10) || 0;
+      var cap = ratVal(barCapQ(state.score.timeSig));
+      var flat = flatMeasures();
+      var off = 0.08, t0 = ctx.currentTime;
+      for (var mi = 0; mi < flat.length; mi++) {
+        var m = flat[mi];
+        if (!m.items.length) { off += cap * secQ; continue; }
+        var mem = {};
+        for (var ni = 0; ni < m.items.length; ni++) {
+          var it = m.items[ni], ds = ratVal(itemQ(it)) * secQ;
+          if (it.type === 'note') {
+            var k = it.step + it.octave;
+            var alt = mem[k] !== undefined ? mem[k] : keyAltForStep(fifths, it.step);
+            if (it.accidental) { alt = accToAlter(it.accidental); mem[k] = alt; }
+            var midi = (it.octave + 1) * 12 + STEP_SEMI[it.step] + alt;
+            var freq = 440 * Math.pow(2, (midi - 69) / 12);
+            var o1 = ctx.createOscillator(), g = ctx.createGain();
+            o1.type = 'sawtooth'; o1.frequency.setValueAtTime(freq, t0 + off);
+            var filt = ctx.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.setValueAtTime(1050, t0 + off);
+            g.gain.setValueAtTime(0.0001, t0 + off);
+            g.gain.linearRampToValueAtTime(0.11, t0 + off + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.0008, t0 + off + Math.max(0.07, ds * 0.94));
+            o1.connect(filt); filt.connect(g); g.connect(ctx.destination);
+            o1.start(t0 + off); o1.stop(t0 + off + ds + 0.04);
+          }
+          off += ds;
+        }
+      }
+      state.playTimers.push(setTimeout(stopPlay, (off + 0.15) * 1000));
+    } catch (e) { stopPlay(); toast('Audio error'); }
+  }
+
+  /* ===== MusicXML Export (divisions=288) ===== */
+  function exportXml() {
+    var s = state.score;
+    var parts = s.timeSig === 'C' ? ['4', '4'] : s.timeSig.split('/');
+    var fifths = parseInt(s.keySig, 10) || 0;
+    var xml = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+      '<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 3.1 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">\n' +
+      '<score-partwise version="3.1">\n' +
+      '  <work><work-title>' + escAttr(s.title || 'Untitled') + '</work-title></work>\n' +
+      '  <identification><creator type="composer">' + escAttr(s.composer || '') + '</creator><encoding><software>LuckyDam\'s Music Writer</software></encoding></identification>\n' +
+      '  <part-list><score-part id="P1"><part-name>Organetto</part-name></score-part></part-list>\n  <part id="P1">\n';
+    var mNum = 1;
+    for (var pi = 0; pi < s.pages.length; pi++) {
+      for (var ri = 0; ri < s.pages[pi].rows.length; ri++) {
+        var row = s.pages[pi].rows[ri];
+        for (var bi = 0; bi < row.measures.length; bi++) {
+          var m = row.measures[bi];
+          xml += '    <measure number="' + mNum + '">\n';
+          if (mNum === 1) {
+            xml += '      <attributes><divisions>' + DIVISIONS + '</divisions><key><fifths>' + fifths + '</fifths></key><time><beats>' + parts[0] + '</beats><beat-type>' + parts[1] + '</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>\n';
+            xml += '      <direction placement="above"><direction-type><words>' + escAttr(s.tempoText || ('♩ = ' + (s.bpm || 120))) + '</words></direction-type><sound tempo="' + (s.bpm || 120) + '"/></direction>\n';
+          } else if (bi === 0) {
+            xml += '      <print ' + (ri === 0 && pi > 0 ? 'new-page="yes"' : 'new-system="yes"') + '/>\n';
+          }
+          if (m.barlineStart === 'repeat-start') xml += '      <barline location="left"><bar-style>heavy-light</bar-style><repeat direction="forward"/></barline>\n';
+          if (m.voltaText) xml += '      <barline location="left"><ending number="' + escAttr(m.voltaText.replace(/[^0-9,]/g, '') || '1') + '" type="start">' + escAttr(m.voltaText) + '</ending></barline>\n';
+          if (m.section) xml += '      <direction placement="above"><direction-type><rehearsal>' + escAttr(m.section) + '</rehearsal></direction-type></direction>\n';
+          if (m.segno) xml += '      <direction placement="above"><direction-type><segno/></direction-type></direction>\n';
+          if (m.coda) xml += '      <direction placement="above"><direction-type><coda/></direction-type></direction>\n';
+          if (m.organetto) xml += '      <direction placement="above"><direction-type><words>' + (m.organetto === 'close' ? '⌈' : '∨') + '</words></direction-type></direction>\n';
+          for (var ai = 0; ai < m.annotations.length; ai++) xml += '      <direction placement="above"><direction-type><words>' + escAttr(m.annotations[ai].text) + '</words></direction-type></direction>\n';
+          for (var ci = 0; ci < m.chords.length; ci++) {
+            var hm = m.chords[ci].text.match(/^([A-G])([#b]?)(.*)$/);
+            if (hm) {
+              var ha = hm[2] === '#' ? 1 : (hm[2] === 'b' ? -1 : 0);
+              var hk = (hm[3] === '-' || hm[3] === 'm') ? 'minor' : (hm[3] === '7' ? 'dominant' : (hm[3] === 'maj7' ? 'major-seventh' : (hm[3] === 'm7' || hm[3] === '-7' ? 'minor-seventh' : 'major')));
+              xml += '      <harmony><root><root-step>' + hm[1] + '</root-step>' + (ha ? '<root-alter>' + ha + '</root-alter>' : '') + '</root><kind>' + hk + '</kind></harmony>\n';
+            }
+          }
+          if (!m.items.length) {
+            xml += '      <note><rest measure="yes"/><duration>' + Math.round(ratVal(barCapQ(s.timeSig)) * DIVISIONS) + '</duration></note>\n';
+          } else {
+            for (var ni = 0; ni < m.items.length; ni++) {
+              var it = m.items[ni];
+              xml += '      <note>\n';
+              if (it.type === 'rest') xml += '        <rest/>\n';
+              else {
+                var alt = it.accidental ? accToAlter(it.accidental) : keyAltForStep(fifths, it.step);
+                xml += '        <pitch><step>' + it.step + '</step>' + (alt ? '<alter>' + alt + '</alter>' : '') + '<octave>' + it.octave + '</octave></pitch>\n';
+              }
+              xml += '        <duration>' + itemDiv(it) + '</duration><type>' + DUR_XML_TYPE[it.duration] + '</type>\n';
+              if (it.dot) xml += '        <dot/>\n';
+              if (it.accidental) xml += '        <accidental>' + it.accidental + '</accidental>\n';
+              if (it.tuplet === 3) xml += '        <time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>\n';
+              if (it.tuplet === 6) xml += '        <time-modification><actual-notes>6</actual-notes><normal-notes>4</normal-notes></time-modification>\n';
+              if (it.tuplet === 9) xml += '        <time-modification><actual-notes>9</actual-notes><normal-notes>8</normal-notes></time-modification>\n';
+              if (it.tie) xml += '        <tie type="start"/>\n';
+              if (it.fermata || it.finger || it.tie) {
+                xml += '        <notations>';
+                if (it.tie) xml += '<tied type="start"/>';
+                if (it.fermata) xml += '<fermata type="upright"/>';
+                if (it.finger) xml += '<technical><fingering>' + it.finger + '</fingering></technical>';
+                xml += '</notations>\n';
+              }
+              xml += '      </note>\n';
+            }
+          }
+          if (m.barlineEnd === 'repeat-end' || m.barlineEnd === 'repeat-both') xml += '      <barline location="right"><bar-style>light-heavy</bar-style><repeat direction="backward"/></barline>\n';
+          else if (m.barlineEnd === 'double') xml += '      <barline location="right"><bar-style>light-light</bar-style></barline>\n';
+          else if (m.barlineEnd === 'final') xml += '      <barline location="right"><bar-style>light-heavy</bar-style></barline>\n';
+          xml += '    </measure>\n';
+          mNum++;
+        }
+      }
+    }
+    xml += '  </part>\n</score-partwise>\n';
+    safeDownload(xml, ((s.title || 'song').replace(/[^a-z0-9]+/gi, '_').toLowerCase()) + '.musicxml', 'application/vnd.recordare.musicxml+xml');
+    toast(UI[state.lang].xmlOk);
+  }
+
+  function safeDownload(text, filename, mime) {
+    try {
+      var blob = new Blob([text], { type: mime });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function() { URL.revokeObjectURL(url); }, 2000);
+    } catch (e) {
+      openModal('<h3>Export Preview</h3><textarea class="modal-input" style="height:220px;font-family:monospace;font-size:12px">' + escAttr(text) + '</textarea><div class="modal-actions"><button id="xClose" class="primary">Close</button></div>', function(box, close) { box.querySelector('#xClose').onclick = close; });
+    }
+  }
+
+  /* ===== UI Sync & Language ===== */
+  function syncUIState() {
+    var dbs = document.querySelectorAll('.dur-btn');
+    for (var i = 0; i < dbs.length; i++) dbs[i].classList.toggle('active', dbs[i].getAttribute('data-dur') === state.duration);
+    document.getElementById('btnRest').innerHTML = restIconSvg(state.duration);
+    document.getElementById('btnDot').classList.toggle('active', state.dot);
+    document.getElementById('btnTie').classList.toggle('active', state.tie);
+    var tps = document.querySelectorAll('[data-tuplet]');
+    for (var j = 0; j < tps.length; j++) tps[j].classList.toggle('active', Number(tps[j].getAttribute('data-tuplet')) === state.tuplet);
+    var obs = document.querySelectorAll('.oct-btn');
+    for (var k = 0; k < obs.length; k++) obs[k].classList.toggle('active', Number(obs[k].getAttribute('data-oct')) === state.octave);
+    var acs = document.querySelectorAll('.acc-btn');
+    for (var l = 0; l < acs.length; l++) acs[l].classList.toggle('active', acs[l].getAttribute('data-acc') === state.accidental);
+
+    document.getElementById('btnInspect').classList.toggle('inspect-on', state.inspectMode);
+    document.getElementById('btnTempo').textContent = '♩=' + (state.score.bpm || 120);
+    document.getElementById('btnChordPos').textContent = state.score.chordsAbove ? UI[state.lang].chordAbove : UI[state.lang].chordBelow;
+
+    var nbs = document.querySelectorAll('.note-btn');
+    for (var n = 0; n < nbs.length; n++) {
+      var st = nbs[n].getAttribute('data-step');
+      nbs[n].textContent = state.lang === 'it' ? SOLFEGE[st] : st;
+    }
+    var cbs = document.querySelectorAll('.chord-btn');
+    for (var c = 0; c < cbs.length; c++) {
+      var cs = cbs[c].getAttribute('data-chord-root');
+      cbs[c].textContent = state.lang === 'it' ? SOLFEGE[cs] : cs;
+    }
+
+    var loc = locateMeasure(state.activeMeasureId);
+    var dict = UI[state.lang];
+    if (loc) {
+      document.getElementById('rowBarPill').textContent = dict.row + ' ' + (loc.r + 1) + ': ' + loc.row.measures.length + ' ' + dict.bars;
+      var hasVolta = !!loc.measure.voltaText;
+      document.getElementById('btnVoltaDec').style.display = hasVolta ? 'inline-flex' : 'none';
+      document.getElementById('btnVoltaInc').style.display = hasVolta ? 'inline-flex' : 'none';
+
+      var flat = flatMeasures(), bNum = flat.indexOf(loc.measure) + 1;
+      var used = rat(0, 1);
+      for (var ii = 0; ii < loc.measure.items.length; ii++) used = ratAdd(used, itemQ(loc.measure.items[ii]));
+      var cap = barCapQ(state.score.timeSig);
+      var sel = null;
+      for (var si = 0; si < loc.measure.items.length; si++) if (loc.measure.items[si].id === state.selectedNoteId) sel = loc.measure.items[si];
+      var pill = document.getElementById('statusPill');
+      if (sel) {
+        var lbl = sel.type === 'rest' ? 'Rest' : ((state.lang === 'it' ? SOLFEGE[sel.step] : sel.step) + sel.octave);
+        pill.textContent = dict.editing + ' ' + lbl + ' • ' + dict.bar + ' ' + bNum;
+        pill.className = 'status-pill modify';
+      } else {
+        pill.textContent = dict.insert + ' • ' + dict.bar + ' ' + bNum + ': ' + ratFmt(used) + '/' + ratFmt(cap);
+        pill.className = 'status-pill';
+      }
+    }
+  }
+
+  function applyLang() {
+    var dict = UI[state.lang];
+    var els = document.querySelectorAll('[data-i18n]');
+    for (var i = 0; i < els.length; i++) {
+      var k = els[i].getAttribute('data-i18n');
+      if (dict[k]) els[i].textContent = dict[k];
+    }
+    var ks = document.getElementById('keySigSelect');
+    ks.innerHTML = '';
+    for (var j = 0; j < KEY_SIGNATURES.length; j++) {
+      var o = document.createElement('option');
+      o.value = String(KEY_SIGNATURES[j].f);
+      o.textContent = state.lang === 'it' ? KEY_SIGNATURES[j].it : KEY_SIGNATURES[j].en;
+      ks.appendChild(o);
+    }
+    ks.value = String(state.score.keySig);
+
+    var ts = document.getElementById('timeSigSelect');
+    ts.innerHTML = '';
+    for (var t = 0; t < TIME_SIGNATURES.length; t++) {
+      var o2 = document.createElement('option');
+      o2.value = TIME_SIGNATURES[t];
+      o2.textContent = TIME_SIGNATURES[t];
+      ts.appendChild(o2);
+    }
+    ts.value = state.score.timeSig;
+    document.getElementById('btnPlay').textContent = state.playing ? dict.btnStop : dict.btnPlay;
+    renderAll();
+  }
+
+  /* ===== Tooltip Engine ===== */
+  var tipEl = document.getElementById('tooltipPop');
+  var tipTitle = document.getElementById('tooltipTitle');
+  var tipBody = document.getElementById('tooltipBody');
+  var tipClose = document.getElementById('tooltipClose');
+  var _tipT = null;
+  function showTip(key, target, pinned) {
+    var entry = TIPS[state.lang][key]; if (!entry) return;
+    tipTitle.textContent = entry[0];
+    tipBody.textContent = entry[1];
+    tipClose.style.display = pinned ? 'inline-block' : 'none';
+    tipEl.className = 'tooltip-pop open' + (pinned ? ' pinned' : '');
+    var r = target.getBoundingClientRect();
+    var tw = Math.min(330, window.innerWidth - 16);
+    var left = Math.max(8, Math.min(window.innerWidth - tw - 8, r.left + r.width / 2 - tw / 2));
+    var top = r.bottom + 8;
+    if (top + 110 > window.innerHeight) top = Math.max(8, r.top - 105);
+    tipEl.style.left = left + 'px'; tipEl.style.top = top + 'px';
+  }
+  function hideTip() { clearTimeout(_tipT); tipEl.className = 'tooltip-pop'; }
+  tipClose.onclick = hideTip;
+  document.addEventListener('mouseover', function(e) {
+    if (state.inspectMode) return;
+    var t = e.target.closest ? e.target.closest('[data-tip]') : null;
+    if (!t) return;
+    clearTimeout(_tipT);
+    _tipT = setTimeout(function() { showTip(t.getAttribute('data-tip'), t, false); }, 260);
+  });
+  document.addEventListener('mouseout', function(e) {
+    if (state.inspectMode) return;
+    if (e.target.closest && e.target.closest('[data-tip]')) hideTip();
+  });
+  document.addEventListener('click', function(e) {
+    if (!state.inspectMode) return;
+    var t = e.target.closest ? e.target.closest('[data-tip]') : null;
+    if (!t || t.id === 'btnInspect') return;
+    e.preventDefault(); e.stopPropagation();
+    showTip(t.getAttribute('data-tip'), t, true);
+  }, true);
+
+  /* ===== Build Pure-SVG Organetto Toolbar & Icons ===== */
+  function initIcons() {
+    var dbs = document.querySelectorAll('.dur-btn');
+    for (var i = 0; i < dbs.length; i++) dbs[i].innerHTML = durIconSvg(dbs[i].getAttribute('data-dur'));
+    var acs = document.querySelectorAll('.acc-btn');
+    for (var j = 0; j < acs.length; j++) acs[j].innerHTML = accIconSvg(acs[j].getAttribute('data-acc'));
+    document.querySelector('[data-stamp="segno"]').innerHTML = segnoSvg();
+    document.querySelector('[data-stamp="coda"]').innerHTML = codaSvg();
+    document.getElementById('btnFermata').innerHTML = fermataSvg();
+
+    var og = document.getElementById('orgGroup');
+    og.innerHTML =
+      '<button class="org-btn" id="btnOrgClose" data-tip="orgClose" aria-label="Push Close"><svg viewBox="0 0 24 24"><path d="M8 19 L8 5 L18 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/></svg></button>' +
+      '<button class="org-btn" id="btnOrgOpen" data-tip="orgOpen" aria-label="Pull Open"><svg viewBox="0 0 24 24"><path d="M6 6 L12 18 L18 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="miter"/></svg></button>';
+    for (var f = 1; f <= 5; f++) {
+      og.innerHTML += '<button class="org-btn" data-finger="' + f + '" data-tip="finger" aria-label="Finger ' + f + '"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2" fill="#fff" stroke="currentColor" stroke-width="1.6"/><text x="12" y="16" text-anchor="middle" font-size="11.5" font-weight="700" font-family="Arial,sans-serif" fill="currentColor">' + f + '</text></svg></button>';
+    }
+    og.innerHTML += '<button class="org-btn" id="btnOrgClear" data-tip="orgClear" aria-label="Clear Organetto" style="font-size:15px">×</button>';
+  }
+
+  /* ===== Event Bindings ===== */
+  function bindAll() {
+    document.getElementById('btnNew').onclick = function() {
+      openModal('<h3>New Blank Sheet</h3><p>Clear everything and start a brand-new empty 2-page A4 sheet?</p><div class="modal-actions"><button id="nCan">Cancel</button><button id="nOk" class="primary">Confirm</button></div>', function(box, close) {
+        box.querySelector('#nCan').onclick = close;
+        box.querySelector('#nOk').onclick = function() {
+          close(); state.score = createEmptyScore(); state.activeMeasureId = flatMeasures()[0].id;
+          state.selectedNoteId = null; state.selectedChordId = null; pushHistory(); renderAll();
+        };
+      });
+    };
+    document.getElementById('btnSave').onclick = function() {
+      safeDownload(JSON.stringify(state.score, null, 2), ((state.score.title || 'song').replace(/[^a-z0-9]+/gi, '_').toLowerCase()) + '.json', 'application/json');
+    };
+    document.getElementById('btnOpen').onclick = function() { document.getElementById('fileInput').click(); };
+    document.getElementById('fileInput').onchange = function(e) {
+      var f = e.target.files[0]; if (!f) return;
+      var r = new FileReader();
+      r.onload = function() {
+        try { var p = JSON.parse(r.result); if (p && p.pages) { state.score = p; ensureSelection(); pushHistory(); renderAll(); } }
+        catch (_) { toast('Invalid JSON file'); }
+      };
+      r.readAsText(f); e.target.value = '';
+    };
+    document.getElementById('btnPlay').onclick = togglePlay;
+    document.getElementById('btnUndo').onclick = undo;
+    document.getElementById('btnRedo').onclick = redo;
+    document.getElementById('keySigSelect').onchange = function(e) { state.score.keySig = parseInt(e.target.value, 10); pushHistory(); renderAll(); };
+    document.getElementById('timeSigSelect').onchange = function(e) { reflowTimeSig(e.target.value); };
+    document.getElementById('btnTempo').onclick = function() { openHeaderModal('tempoText'); };
+    document.getElementById('btnZoomFit').onclick = function() {
+      var w = document.getElementById('workspace').clientWidth - 28;
+      state.zoom = Math.max(0.4, Math.min(1.25, +(w / PAGE_W).toFixed(2)));
+      renderAll();
+    };
+    document.getElementById('btnZoomOut').onclick = function() { state.zoom = Math.max(0.4, +(state.zoom - 0.1).toFixed(2)); renderAll(); };
+    document.getElementById('btnZoomIn').onclick = function() { state.zoom = Math.min(1.5, +(state.zoom + 0.1).toFixed(2)); renderAll(); };
+    document.getElementById('btnLang').onclick = function() { state.lang = state.lang === 'en' ? 'it' : 'en'; applyLang(); };
+    document.getElementById('btnInspect').onclick = function() { state.inspectMode = !state.inspectMode; hideTip(); syncUIState(); };
+    document.getElementById('btnXml').onclick = exportXml;
+    document.getElementById('btnPdf').onclick = function() { stopPlay(); window.print(); };
+
+    // ROW & BARS (WORKING SCOOCH!)
+    document.getElementById('btnAddBar').onclick = function() {
+      var loc = locateMeasure(state.activeMeasureId); if (!loc) return;
+      if (loc.row.measures.length >= MAX_BARS_PER_ROW) { toast('Max ' + MAX_BARS_PER_ROW + ' bars per row'); return; }
+      loc.row.measures.push(makeMeasure());
+      pushHistory(); renderAll();
+    };
+    document.getElementById('btnRemBar').onclick = function() {
+      var loc = locateMeasure(state.activeMeasureId); if (!loc) return;
+      if (loc.row.measures.length <= 1) { toast('Min 1 bar per row'); return; }
+      loc.row.measures.pop();
+      ensureSelection(); pushHistory(); renderAll();
+    };
+    document.getElementById('btnAddRow').onclick = function() {
+      var loc = locateMeasure(state.activeMeasureId); if (!loc) return;
+      if (loc.page.rows.length >= MAX_ROWS_PER_PAGE) { toast('Max ' + MAX_ROWS_PER_PAGE + ' rows per page'); return; }
+      var newRow = makeRow(4);
+      loc.page.rows.splice(loc.r + 1, 0, newRow);
+      state.activeMeasureId = newRow.measures[0].id;
+      state.selectedNoteId = null; state.selectedChordId = null;
+      pushHistory(); renderAll();
+    };
+    document.getElementById('btnRemRow').onclick = function() {
+      var loc = locateMeasure(state.activeMeasureId); if (!loc) return;
+      if (loc.page.rows.length <= 1) { toast('Min 1 row per page'); return; }
+      loc.page.rows.splice(loc.r, 1);
+      ensureSelection(); pushHistory(); renderAll();
+    };
+    document.getElementById('btnAddPage').onclick = function() {
+      var rows = [];
+      for (var i = 0; i < 8; i++) rows.push(makeRow(4));
+      state.score.pages.push({ rows: rows });
+      state.activeMeasureId = rows[0].measures[0].id;
+      pushHistory(); renderAll();
+    };
+    document.getElementById('btnRemPage').onclick = function() {
+      if (state.score.pages.length <= 1) { toast('Min 1 page'); return; }
+      state.score.pages.pop();
+      ensureSelection(); pushHistory(); renderAll();
+    };
+
+    // Repetition & Volta
+    var reps = document.querySelectorAll('[data-rep]');
+    for (var i = 0; i < reps.length; i++) reps[i].onclick = function() {
+      var m = getActiveMeasure(); if (!m) return;
+      var t = this.getAttribute('data-rep');
+      if (t === 'repeat-start') m.barlineStart = m.barlineStart === 'repeat-start' ? 'normal' : 'repeat-start';
+      else m.barlineEnd = m.barlineEnd === t ? 'normal' : t;
+      pushHistory(); renderAll();
+    };
+    var sts = document.querySelectorAll('[data-stamp]');
+    for (var s = 0; s < sts.length; s++) sts[s].onclick = function() {
+      var m = getActiveMeasure(); if (!m) return;
+      var k = this.getAttribute('data-stamp');
+      m[k] = !m[k]; pushHistory(); renderAll();
+    };
+    var vs = document.querySelectorAll('[data-volta]');
+    for (var v = 0; v < vs.length; v++) vs[v].onclick = function() {
+      var m = getActiveMeasure(); if (!m) return;
+      var vt = this.getAttribute('data-volta');
+      if (m.voltaText === vt) { m.voltaText = ''; }
+      else { m.voltaText = vt; m.voltaSpan = m.voltaSpan || 1; m.voltaOpenRight = (vt === '2.'); }
+      pushHistory(); renderAll();
+    };
+    document.getElementById('btnVoltaDec').onclick = function() {
+      var m = getActiveMeasure(); if (!m || !m.voltaText) return;
+      m.voltaSpan = Math.max(1, (m.voltaSpan || 1) - 1); pushHistory(); renderAll();
+    };
+    document.getElementById('btnVoltaInc').onclick = function() {
+      var m = getActiveMeasure(); if (!m || !m.voltaText) return;
+      m.voltaSpan = Math.min(8, (m.voltaSpan || 1) + 1); pushHistory(); renderAll();
+    };
+    document.getElementById('btnFermata').onclick = function() {
+      var m = getActiveMeasure(); if (!m) return;
+      var sel = m.items.find(function(x) { return x.id === state.selectedNoteId; });
+      if (sel) sel.fermata = !sel.fermata; else m.fermata = !m.fermata;
+      pushHistory(); renderAll();
+    };
+
+    // Chords & Quick Edit
+    var chs = document.querySelectorAll('[data-chord-root]');
+    for (var c = 0; c < chs.length; c++) chs[c].onclick = function() {
+      var m = getActiveMeasure(); if (!m) return;
+      var ch = { id: uid('c'), text: this.getAttribute('data-chord-root'), pos: 0.08 };
+      m.chords.push(ch); state.selectedChordId = ch.id; pushHistory(); renderAll();
+    };
+    document.getElementById('btnChordPos').onclick = function() {
+      state.score.chordsAbove = !state.score.chordsAbove; pushHistory(); renderAll();
+    };
+    document.getElementById('btnQuickEdit').onclick = function() {
+      var m = getActiveMeasure(); if (!m) return;
+      var ch = m.chords.find(function(x) { return x.id === state.selectedChordId; });
+      if (ch) { openChordModal(m, ch); return; }
+      if (m.voltaText) { openVoltaModal(m); return; }
+      if (m.chords.length) { openChordModal(m, m.chords[0]); return; }
+      if (m.annotations.length) { openTextModal(m, m.annotations[0]); return; }
+      toast('Select a chord, volta bracket, or text label first');
+    };
+
+    // Organetto
+    document.getElementById('btnOrgClose').onclick = function() { toggleOrg('close'); };
+    document.getElementById('btnOrgOpen').onclick = function() { toggleOrg('open'); };
+    var fgs = document.querySelectorAll('[data-finger]');
+    for (var fg = 0; fg < fgs.length; fg++) fgs[fg].onclick = function() {
+      var m = getActiveMeasure(); if (!m) return;
+      var sel = m.items.find(function(x) { return x.id === state.selectedNoteId; });
+      if (!sel || sel.type !== 'note') { toast(state.lang === 'it' ? 'Seleziona prima una nota' : 'Select a note first'); return; }
+      var fv = this.getAttribute('data-finger');
+      sel.finger = sel.finger === fv ? '' : fv;
+      pushHistory(); renderAll();
+    };
+    document.getElementById('btnOrgClear').onclick = function() {
+      var m = getActiveMeasure(); if (!m) return;
+      var sel = m.items.find(function(x) { return x.id === state.selectedNoteId; });
+      if (sel) { sel.organetto = ''; sel.finger = ''; } else m.organetto = '';
+      pushHistory(); renderAll();
+    };
+
+    // Sections & Text
+    var secs = document.querySelectorAll('[data-sec]');
+    for (var sc = 0; sc < secs.length; sc++) secs[sc].onclick = function() {
+      var m = getActiveMeasure(); if (!m) return;
+      var sv = this.getAttribute('data-sec');
+      m.section = m.section === sv ? '' : sv;
+      pushHistory(); renderAll();
+    };
+    document.getElementById('btnAddText').onclick = function() {
+      var m = getActiveMeasure(); if (!m) return;
+      openTextModal(m, null);
+    };
+
+    // Bottom Note Writing Toolbar
+    var durs = document.querySelectorAll('.dur-btn');
+    for (var d = 0; d < durs.length; d++) durs[d].onclick = function() {
+      state.duration = this.getAttribute('data-dur');
+      var m = getActiveMeasure(), sel = m && m.items.find(function(x) { return x.id === state.selectedNoteId; });
+      if (sel) {
+        var oldD = sel.duration; sel.duration = state.duration;
+        var used = rat(0, 1); for (var z = 0; z < m.items.length; z++) used = ratAdd(used, itemQ(m.items[z]));
+        if (ratCmp(used, barCapQ(state.score.timeSig)) > 0) { sel.duration = oldD; toast(UI[state.lang].tooLong); }
+        else pushHistory();
+        renderAll();
+      } else syncUIState();
+    };
+    document.getElementById('btnRest').onclick = function() {
+      var m = getActiveMeasure(); if (!m) return;
+      var sel = m.items.find(function(x) { return x.id === state.selectedNoteId; });
+      if (sel) { sel.type = sel.type === 'rest' ? 'note' : 'rest'; if (sel.type === 'note' && !sel.step) { sel.step = 'C'; sel.octave = state.octave; } pushHistory(); renderAll(); }
+      else insertItem({ id: uid('n'), type: 'rest', duration: state.duration, dot: state.dot, tuplet: state.tuplet });
+    };
+    document.getElementById('btnDot').onclick = function() {
+      state.dot = !state.dot;
+      var m = getActiveMeasure(), sel = m && m.items.find(function(x) { return x.id === state.selectedNoteId; });
+      if (sel) { sel.dot = !sel.dot; pushHistory(); renderAll(); } else syncUIState();
+    };
+    document.getElementById('btnTie').onclick = function() {
+      state.tie = !state.tie;
+      var m = getActiveMeasure(), sel = m && m.items.find(function(x) { return x.id === state.selectedNoteId; });
+      if (sel && sel.type === 'note') { sel.tie = !sel.tie; pushHistory(); renderAll(); } else syncUIState();
+    };
+    var tups = document.querySelectorAll('[data-tuplet]');
+    for (var tp = 0; tp < tups.length; tp++) tups[tp].onclick = function() {
+      var v = Number(this.getAttribute('data-tuplet'));
+      state.tuplet = state.tuplet === v ? 0 : v;
+      var m = getActiveMeasure(), sel = m && m.items.find(function(x) { return x.id === state.selectedNoteId; });
+      if (sel) { sel.tuplet = state.tuplet; pushHistory(); renderAll(); } else syncUIState();
+    };
+    var octs = document.querySelectorAll('.oct-btn');
+    for (var oc = 0; oc < octs.length; oc++) octs[oc].onclick = function() {
+      state.octave = Number(this.getAttribute('data-oct'));
+      var m = getActiveMeasure(), sel = m && m.items.find(function(x) { return x.id === state.selectedNoteId; });
+      if (sel && sel.type === 'note') { sel.octave = state.octave; pushHistory(); renderAll(); } else syncUIState();
+    };
+    var notes = document.querySelectorAll('.note-btn');
+    for (var nb = 0; nb < notes.length; nb++) notes[nb].onclick = function() {
+      var m = getActiveMeasure(); if (!m) return;
+      var sel = m.items.find(function(x) { return x.id === state.selectedNoteId; });
+      if (sel && sel.type === 'note') { sel.step = this.getAttribute('data-step'); sel.octave = state.octave; pushHistory(); renderAll(); }
+      else insertItem({ id: uid('n'), type: 'note', step: this.getAttribute('data-step'), octave: state.octave, duration: state.duration, dot: state.dot, tie: state.tie, accidental: state.accidental, tuplet: state.tuplet, finger: '', organetto: '', fermata: false });
+    };
+    var accs = document.querySelectorAll('.acc-btn');
+    for (var ac = 0; ac < accs.length; ac++) accs[ac].onclick = function() {
+      var a = this.getAttribute('data-acc');
+      var m = getActiveMeasure(), sel = m && m.items.find(function(x) { return x.id === state.selectedNoteId; });
+      if (sel && sel.type === 'note') { sel.accidental = sel.accidental === a ? '' : a; pushHistory(); renderAll(); }
+      else { state.accidental = state.accidental === a ? '' : a; syncUIState(); }
+    };
+    document.getElementById('btnPrev').onclick = function() {
+      var m = getActiveMeasure(); if (!m || !m.items.length) return;
+      if (!state.selectedNoteId) state.selectedNoteId = m.items[m.items.length - 1].id;
+      else { var ix = m.items.findIndex(function(x) { return x.id === state.selectedNoteId; }); if (ix > 0) state.selectedNoteId = m.items[ix - 1].id; }
+      renderAll();
+    };
+    document.getElementById('btnNext').onclick = function() {
+      var m = getActiveMeasure(); if (!m) return;
+      if (state.selectedNoteId) {
+        var ix = m.items.findIndex(function(x) { return x.id === state.selectedNoteId; });
+        state.selectedNoteId = (ix >= 0 && ix + 1 < m.items.length) ? m.items[ix + 1].id : null;
+        renderAll();
+      }
+    };
+    document.getElementById('btnDel').onclick = function() {
+      var m = getActiveMeasure(); if (!m || !m.items.length) return;
+      if (state.selectedNoteId) { m.items = m.items.filter(function(x) { return x.id !== state.selectedNoteId; }); state.selectedNoteId = null; }
+      else m.items.pop();
+      pushHistory(); renderAll();
+    };
+    document.getElementById('btnClearBar').onclick = function() {
+      var m = getActiveMeasure(); if (!m) return;
+      m.items = []; state.selectedNoteId = null; pushHistory(); renderAll();
+    };
+
+    window.addEventListener('keydown', function(e) {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
+      else if (e.key === 'Backspace' || e.key === 'Delete') document.getElementById('btnDel').click();
+    });
+  }
+
+  function toggleOrg(type) {
+    var m = getActiveMeasure(); if (!m) return;
+    var sel = m.items.find(function(x) { return x.id === state.selectedNoteId; });
+    if (sel && sel.type === 'note') sel.organetto = sel.organetto === type ? '' : type;
+    else m.organetto = m.organetto === type ? '' : type;
+    pushHistory(); renderAll();
+  }
+
+  /* ===== Boot ===== */
+  state.score = safeLoad();
+  ensureSelection();
+  initIcons();
+  bindAll();
+  pushHistory();
+  applyLang();
+})();
+</script>
+</body>
+</html>
