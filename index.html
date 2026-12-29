@@ -515,6 +515,7 @@
     .sheet-page { height: 296mm !important; overflow: hidden !important; }
     .sheet-page svg { display: block !important; width: 210mm !important; height: 296mm !important; }
   }
+  .nav-btn.active { background: #d97706 !important; color: #fff !important; }
 </style>
 </head>
 <body>
@@ -726,6 +727,7 @@
 
     <!-- Nav / Delete -->
     <div class="tb-row">
+      <button class="nav-btn" id="btnStack" data-tip="stack" aria-label="Stack Notes">+&#9834;</button>
       <button class="nav-btn" id="btnPrev" data-tip="prevNote" aria-label="Previous Note">‹</button>
       <button class="nav-btn" id="btnNext" data-tip="nextNote" aria-label="Next Note">›</button>
       <button class="nav-btn" id="btnDel" data-tip="delNote" aria-label="Delete Note">⌫</button>
@@ -890,6 +892,7 @@ window.onerror = function(msg, src, line) {
       coda: ['Coda', 'Toggles the Coda target mark above the selected bar.'],
       volta1: ['1st Ending Bracket (1.)', 'Adds/toggles a closed 1st ending bracket. Double-click or double-tap the bracket on the page to edit its text/number, span, or hook!'],
       volta2: ['2nd Ending Bracket (2.)', 'Adds/toggles an open 2nd ending bracket. Double-click or double-tap the bracket on the page to edit its text/number, span, or hook!'],
+      stack: ['Stack Notes', 'Highlights a note in the selected bar; tap again for the next one. Then pick the octave and tap a note to play it at the same time. ⌫ removes the last note added.'],
       voltaSpan: ['Volta Span', 'Shrinks or extends how many measures the selected Volta bracket spans across.'],
       fermata: ['Fermata', 'Toggles a fermata above the selected note (or bar center if empty). Auto-scooches above bellows and fingerings!'],
       chordRoot: ['Quick Chord', 'Adds this chord to the selected bar. Double-click/double-tap any chord on the sheet to edit extensions (C7, A-, F#m7) and drag to move!'],
@@ -952,6 +955,7 @@ window.onerror = function(msg, src, line) {
       coda: ['Coda', 'Attiva/rimuove la Coda sopra la battuta.'],
       volta1: ['1ª Volta (1.)', 'Inserisce una parentesi di 1ª volta. Doppio clic o doppio tocco sulla parentesi per cambiare testo/numero, estensione o gancio!'],
       volta2: ['2ª Volta (2.)', 'Inserisce una parentesi di 2ª volta aperta. Doppio clic o doppio tocco per modificarla!'],
+      stack: ['Note Insieme', 'Evidenzia una nota della battuta; tocca ancora per la successiva. Poi scegli l’ottava e tocca una nota per suonarla insieme. ⌫ toglie l’ultima nota aggiunta.'],
       voltaSpan: ['Estensione Volta', 'Riduce o estende su quante battute si allunga la parentesi di volta.'],
       fermata: ['Corona', 'Attiva/rimuove la corona sopra la nota selezionata o la battuta.'],
       chordRoot: ['Accordo Rapido', 'Inserisce questo accordo. Doppio clic/doppio tocco per modificare (C7, A-, ecc.) e trascina per spostarlo!'],
@@ -1082,7 +1086,7 @@ window.onerror = function(msg, src, line) {
   var state = {
     score: null, lang: 'en', zoom: 1, inspectMode: false,
     duration: 'quarter', dot: false, tie: false, tuplet: 0, octave: 4, accidental: '',
-    activeMeasureId: null, selectedNoteId: null, selectedChordId: null,
+    activeMeasureId: null, stackId: null, selectedNoteId: null, selectedChordId: null,
     history: [], historyIdx: -1,
     playing: false, playTimers: [], audioCtx: null
   };
@@ -1182,6 +1186,49 @@ window.onerror = function(msg, src, line) {
   /* ===== Cross-Platform Double-Click & Double-Tap Detector ===== */
   var _lastTapKey = '';
   var _lastTapTime = 0;
+  function voltaCovers(target) {
+    var flat = flatMeasures(), t = flat.indexOf(target);
+    return flat.some(function(m, i) { return m.voltaText && i < t && i + (m.voltaSpan || 1) - 1 >= t; });
+  }
+  /* Drag the blue dot to the last bar the bracket should cover. */
+  function attachVoltaDrag(grip, m, start) {
+    grip.addEventListener('click', function(e) { e.stopPropagation(); });
+    grip.addEventListener('touchstart', function(e) { e.preventDefault(); }, { passive: false });
+    grip.addEventListener('pointerdown', function(e) {
+      e.preventDefault(); e.stopPropagation();
+      var span = m.voltaSpan || 1, marks = [];
+      function clear() { marks.forEach(function(r) { r.parentNode.removeChild(r); }); marks = []; }
+      function move(ev) {
+        var el = document.elementsFromPoint(ev.clientX, ev.clientY).filter(function(n) { return n.getAttribute && n.getAttribute('data-mid'); })[0];
+        if (!el) return;
+        var flat = flatMeasures();
+        var end = flat.map(function(x) { return x.id; }).indexOf(el.getAttribute('data-mid'));
+        if (end < start) return;
+        span = end - start + 1;
+        clear();
+        for (var i = start; i <= end; i++) {
+          var r = document.querySelector('[data-mid="' + flat[i].id + '"]');
+          var c = r.cloneNode(false);
+          c.removeAttribute('data-mid');
+          c.setAttribute('class', 'no-print');
+          c.setAttribute('fill', 'rgba(29,78,216,0.18)');
+          c.style.pointerEvents = 'none';
+          r.parentNode.appendChild(c); marks.push(c);
+        }
+      }
+      function up() {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+        clear();
+        if (span !== (m.voltaSpan || 1)) { m.voltaSpan = span; pushHistory(); renderAll(); }
+      }
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+    });
+  }
+
   function attachDoubleTap(el, key, onSingle, onDouble) {
     el.addEventListener('click', function(e) {
       e.stopPropagation();
@@ -1540,7 +1587,7 @@ window.onerror = function(msg, src, line) {
     var hasVolta = false, hasSec = false, hasOrg = false, hasFinger = false, hasChord = false;
     for (var i = 0; i < row.measures.length; i++) {
       var m = row.measures[i];
-      if (m.voltaText) hasVolta = true;
+      if (m.voltaText || voltaCovers(m)) hasVolta = true;
       if (m.section || m.segno || m.coda || m.annotations.length) hasSec = true;
       if (m.organetto) hasOrg = true;
       if (m.chords.length) hasChord = true;
@@ -1639,6 +1686,12 @@ window.onerror = function(msg, src, line) {
       return roof;
     }
 
+    var lastPos = 0;
+    function joinsNext(r, i, it) {
+      var n = r.measures[i + 1] && r.measures[i + 1].items[0];
+      return !!(n && n.type === 'note' && n.step === it.step && n.octave === it.octave);
+    }
+
     // First pass: notes, barlines, selection highlight, organetto bellows -> fingerings -> fermatas
     for (var bIdx = 0; bIdx < row.measures.length; bIdx++) {
       (function(m, mx, bw, idx) {
@@ -1648,7 +1701,7 @@ window.onerror = function(msg, src, line) {
         }
 
         // Strict click behavior: clicking empty staff space ONLY selects the measure!
-        var hit = sEl('rect', { x: mx, y: y1 - 14, width: bw, height: STAFF_H + 38, fill: 'transparent', style: 'cursor:pointer' }, svg);
+        var hit = sEl('rect', { 'data-mid': m.id, x: mx, y: y1 - 14, width: bw, height: STAFF_H + 38, fill: 'transparent', style: 'cursor:pointer' }, svg);
         hit.addEventListener('click', function(e) {
           e.stopPropagation();
           state.activeMeasureId = m.id;
@@ -1708,7 +1761,8 @@ window.onerror = function(msg, src, line) {
               rec.it._d = d;
               rec.it._y = diatonicToY(d, staffTop);
               rec.it._stemUp = d < 4;
-              if (rec.it._y + 8 > lowEnv) lowEnv = rec.it._y + 8;
+              var lowY = headList(rec.it, staffTop)[0].y;
+              if (lowY + 8 > lowEnv) lowEnv = lowY + 8;
             }
             posArr.push({ it: rec.it, x: nx, startQ: rec.startQ });
           }
@@ -1790,13 +1844,21 @@ window.onerror = function(msg, src, line) {
             ti++;
           }
 
-          // Tie arriving from the previous bar
+          function tieCurves(it, x1, x2, dir, bend) {
+            headList(it, staffTop).forEach(function(h) {
+              var y = h.y + dir * 6;
+              sEl('path', { d: 'M' + x1 + ' ' + y + ' Q' + ((x1 + x2) / 2) + ' ' + (y + dir * bend) + ' ' + x2 + ' ' + y, fill: 'none', stroke: '#111', 'stroke-width': 1.2 }, svg);
+            });
+          }
+
+          // Tie arriving from the previous bar: one curve on the same line, a short lead-in after a line break
           var all = flatMeasures(), prevBar = all[all.indexOf(m) - 1];
           var from = prevBar && prevBar.items[prevBar.items.length - 1], to = posArr[0];
           if (from && from.tie && from.type === 'note' && to.it.type === 'note' && from.step === to.it.step && from.octave === to.it.octave) {
-            var td = to.it._stemUp ? 1 : -1, ty0 = to.it._y + td * 6;
-            sEl('path', { d: 'M' + (mx + 1) + ' ' + ty0 + ' Q' + ((mx + to.x) / 2) + ' ' + (ty0 + td * 8) + ' ' + (to.x - 4) + ' ' + ty0, fill: 'none', stroke: '#111', 'stroke-width': 1.2 }, svg);
+            var x0t = idx > 0 && lastPos ? lastPos + 4 : mx + 1;
+            tieCurves(to.it, x0t, to.x - 4, to.it._stemUp ? 1 : -1, 9);
           }
+          lastPos = posArr[posArr.length - 1].x;
 
           // Ties
           for (var z = 0; z < posArr.length; z++) {
@@ -1804,12 +1866,8 @@ window.onerror = function(msg, src, line) {
             if (a.it.type !== 'note' || !a.it.tie) continue;
             var b = posArr[z + 1];
             var dir = a.it._stemUp ? 1 : -1;
-            var sy = a.it._y + dir * 6;
-            if (b && b.it.type === 'note' && b.it.step === a.it.step && b.it.octave === a.it.octave) {
-              sEl('path', { d: 'M' + (a.x + 4) + ' ' + sy + ' Q' + ((a.x + b.x) / 2) + ' ' + (sy + dir * 9) + ' ' + (b.x - 4) + ' ' + sy, fill: 'none', stroke: '#111', 'stroke-width': 1.2 }, svg);
-            } else if (!b) {
-              sEl('path', { d: 'M' + (a.x + 4) + ' ' + sy + ' Q' + ((a.x + mx + bw) / 2) + ' ' + (sy + dir * 8) + ' ' + (mx + bw + 5) + ' ' + sy, fill: 'none', stroke: '#111', 'stroke-width': 1.2 }, svg);
-            }
+            if (b && b.it.type === 'note' && b.it.step === a.it.step && b.it.octave === a.it.octave) tieCurves(a.it, a.x + 4, b.x - 4, dir, 9);
+            else if (!b && !joinsNext(row, idx, a.it)) tieCurves(a.it, a.x + 4, mx + bw + 5, dir, 8);
           }
 
           if (isActive && !state.selectedNoteId && ratCmp(usedQ, capQ) < 0) {
@@ -1842,28 +1900,40 @@ window.onerror = function(msg, src, line) {
       })(row.measures[bIdx], barX[bIdx], barW[bIdx], bIdx);
     }
 
-    // Second pass: VOLTA BRACKETS (auto-scooch above ALL spanned measures!)
-    for (var vi = 0; vi < row.measures.length; vi++) {
-      (function(m, mx, bw, idx) {
+    // Second pass: VOLTA BRACKETS. A bracket may continue onto following lines.
+    var flatAll = flatMeasures();
+    var rowStart = flatAll.indexOf(row.measures[0]), rowEnd = rowStart + row.measures.length - 1;
+    for (var vi = 0; vi <= rowEnd; vi++) {
+      (function(m, start) {
         if (!m.voltaText) return;
-        var span = Math.max(1, Math.min(row.measures.length - idx, m.voltaSpan || 1));
-        var endIdx = idx + span - 1;
-        var xR = barX[endIdx] + barW[endIdx] - 2;
-        var xL = mx + 2;
+        var end = Math.min(flatAll.length - 1, start + (m.voltaSpan || 1) - 1);
+        if (end < rowStart) return;
+        var a = Math.max(start, rowStart) - rowStart, z = Math.min(end, rowEnd) - rowStart;
+        var opens = start >= rowStart, closes = end <= rowEnd;
+        var xL = barX[a] + 2, xR = barX[z] + barW[z] - 2;
         var vy = getRoofY(xL, xR, y1 - 10) - 16;
         var vg = sEl('g', { style: 'cursor:pointer' }, svg);
-        var pathD = 'M' + xL + ' ' + (vy + 12) + ' L' + xL + ' ' + vy + ' L' + xR + ' ' + vy;
-        if (!m.voltaOpenRight) pathD += ' L' + xR + ' ' + (vy + 12);
+        var pathD = opens ? 'M' + xL + ' ' + (vy + 12) + ' L' + xL + ' ' + vy : 'M' + xL + ' ' + vy;
+        pathD += ' L' + xR + ' ' + vy;
+        if (closes && !m.voltaOpenRight) pathD += ' L' + xR + ' ' + (vy + 12);
         sEl('path', { d: pathD, fill: 'none', stroke: '#111', 'stroke-width': 1.25 }, vg);
-        var vt = sEl('text', { x: xL + 5, y: vy + 12, 'font-size': 11.5, 'font-weight': 700, 'font-family': 'Times New Roman, serif', fill: '#111' }, vg);
-        vt.textContent = m.voltaText;
+        if (opens) {
+          var vt = sEl('text', { x: xL + 5, y: vy + 12, 'font-size': 11.5, 'font-weight': 700, 'font-family': 'Times New Roman, serif', fill: '#111' }, vg);
+          vt.textContent = m.voltaText;
+        }
         pushBox(xL, xR, vy - 4);
         attachDoubleTap(vg, 'volta-' + m.id, function() {
           state.activeMeasureId = m.id; state.selectedNoteId = null; state.selectedChordId = null; renderAll();
         }, function() {
           openVoltaModal(m);
         });
-      })(row.measures[vi], barX[vi], barW[vi], vi);
+        if (closes) {
+          var grip = sEl('g', { class: 'no-print volta-grip', style: 'cursor:ew-resize;touch-action:none' }, svg);
+          sEl('circle', { cx: xR, cy: vy, r: 14, fill: 'transparent' }, grip);
+          sEl('circle', { cx: xR, cy: vy, r: 5.5, fill: '#1d4ed8' }, grip);
+          attachVoltaDrag(grip, m, start);
+        }
+      })(flatAll[vi], vi);
     }
 
     // Third pass: Section letters, Segno, Coda, Text annotations (top band, zero overlap!)
@@ -1921,25 +1991,18 @@ window.onerror = function(msg, src, line) {
       drawRestOnSheet(g, it.duration, x, staffTop);
       if (it.dot) sEl('circle', { cx: x + 9, cy: staffTop + 12, r: 1.9, fill: '#111' }, g);
     } else {
-      drawLedger(g, it._d, x, staffTop);
-      if (it.accidental) drawAccGlyph(g, it.accidental, x - 11.5, it._y, 0.88);
-      if (isSel) sEl('circle', { class: 'no-print', cx: x, cy: it._y, r: 10, fill: 'rgba(217,119,6,0.22)', stroke: '#d97706', 'stroke-width': 1.2 }, g);
+      var ext = headList(it, staffTop);
+      it._stemUp = (ext[0].d + ext[ext.length - 1].d) / 2 < 4;
+      if (isSel) ext.forEach(function(h) { sEl('circle', { class: 'no-print', cx: x, cy: h.y, r: 10, fill: 'rgba(217,119,6,0.22)', stroke: '#d97706', 'stroke-width': 1.2 }, g); });
+      var box = drawHeads(g, it, x, staffTop, it._stemUp);
 
-      var hollow = it.duration === 'whole' || it.duration === 'half';
-      sEl('ellipse', {
-        cx: x, cy: it._y, rx: it.duration === 'whole' ? 6.2 : 5.2, ry: 3.6,
-        fill: hollow ? '#ffffff' : '#111111', stroke: '#111111', 'stroke-width': hollow ? 1.9 : 0.6,
-        transform: it.duration === 'whole' ? '' : ('rotate(-22 ' + x + ' ' + it._y + ')')
-      }, g);
-      if (it.dot) sEl('circle', { cx: x + 9.2, cy: (it._d % 2 === 0 ? it._y - 2.6 : it._y), r: 1.9, fill: '#111' }, g);
-
-      var topY = it._y - 5;
+      var topY = box.top - 5;
       if (it.duration !== 'whole') {
         var sx = it._stemUp ? x + 4.5 : x - 4.5;
         var flags = DUR_FLAGS[it.duration] || 0;
         var stemLen = 26 + Math.max(0, flags - 2) * 5;
-        var sy2 = it._stemUp ? it._y - stemLen : it._y + stemLen;
-        sEl('line', { x1: sx, y1: it._y, x2: sx, y2: sy2, stroke: '#111', 'stroke-width': 1.2 }, g);
+        var sy2 = it._stemUp ? box.top - stemLen : box.bottom + stemLen;
+        sEl('line', { x1: sx, y1: it._stemUp ? box.bottom : box.top, x2: sx, y2: sy2, stroke: '#111', 'stroke-width': 1.2 }, g);
         topY = Math.min(topY, sy2);
         for (var f = 0; f < flags; f++) {
           var off = it._stemUp ? f * 4.8 : -f * 4.8;
@@ -1972,21 +2035,18 @@ window.onerror = function(msg, src, line) {
     }
     var extra = Math.max(0, maxFlags - 2) * 5;
     var baseY = stemUp
-      ? Math.min.apply(null, group.map(function(g) { return g.it._y; })) - (26 + extra)
-      : Math.max.apply(null, group.map(function(g) { return g.it._y; })) + (26 + extra);
+      ? Math.min.apply(null, group.map(function(g) { return headList(g.it, staffTop).pop().y; })) - (26 + extra)
+      : Math.max.apply(null, group.map(function(g) { return headList(g.it, staffTop)[0].y; })) + (26 + extra);
 
     for (var k = 0; k < group.length; k++) {
       (function(p) {
         p.it._stemUp = stemUp;
         var isSel = p.it.id === state.selectedNoteId;
         var g = sEl('g', { style: 'cursor:pointer' }, svg);
-        drawLedger(g, p.it._d, p.x, staffTop);
-        if (p.it.accidental) drawAccGlyph(g, p.it.accidental, p.x - 11.5, p.it._y, 0.88);
-        if (isSel) sEl('circle', { class: 'no-print', cx: p.x, cy: p.it._y, r: 10, fill: 'rgba(217,119,6,0.22)', stroke: '#d97706', 'stroke-width': 1.2 }, g);
-        sEl('ellipse', { cx: p.x, cy: p.it._y, rx: 5.2, ry: 3.6, fill: '#111', transform: 'rotate(-22 ' + p.x + ' ' + p.it._y + ')' }, g);
-        if (p.it.dot) sEl('circle', { cx: p.x + 9.2, cy: (p.it._d % 2 === 0 ? p.it._y - 2.6 : p.it._y), r: 1.9, fill: '#111' }, g);
-        sEl('line', { x1: p.x + sOff, y1: p.it._y, x2: p.x + sOff, y2: baseY, stroke: '#111', 'stroke-width': 1.2 }, g);
-        pushBox(p.x - 6, p.x + 6, Math.min(p.it._y - 5, baseY));
+        if (isSel) headList(p.it, staffTop).forEach(function(h) { sEl('circle', { class: 'no-print', cx: p.x, cy: h.y, r: 10, fill: 'rgba(217,119,6,0.22)', stroke: '#d97706', 'stroke-width': 1.2 }, g); });
+        var box = drawHeads(g, p.it, p.x, staffTop, stemUp);
+        sEl('line', { x1: p.x + sOff, y1: stemUp ? box.bottom : box.top, x2: p.x + sOff, y2: baseY, stroke: '#111', 'stroke-width': 1.2 }, g);
+        pushBox(p.x - 6, p.x + 6, Math.min(box.top - 5, baseY));
         g.addEventListener('click', function(e) {
           e.stopPropagation();
           state.activeMeasureId = m.id; state.selectedNoteId = p.it.id; state.selectedChordId = null; renderAll();
@@ -2068,13 +2128,13 @@ window.onerror = function(msg, src, line) {
           if (first) m.items.push(raw);
           else {
             var p1 = decomposeQ(rem);
-            for (var a = 0; a < p1.length; a++) m.items.push({ id: uid('n'), type: raw.type, step: raw.step, octave: raw.octave, duration: p1[a].duration, dot: p1[a].dot, tie: a < p1.length - 1 ? true : !!raw.tie, accidental: '', tuplet: 0, finger: '', organetto: '', fermata: false });
+            for (var a = 0; a < p1.length; a++) m.items.push({ id: uid('n'), type: raw.type, step: raw.step, octave: raw.octave, more: (raw.more || []).map(function(h) { return { step: h.step, octave: h.octave, accidental: false ? h.accidental : '' }; }), duration: p1[a].duration, dot: p1[a].dot, tie: a < p1.length - 1 ? true : !!raw.tie, accidental: '', tuplet: 0, finger: '', organetto: '', fermata: false });
           }
           used = ratAdd(used, rem); rem = rat(0, 1);
           if (ratCmp(used, cap) === 0) { bIdx++; used = rat(0, 1); }
         } else {
           var p2 = decomposeQ(avail);
-          for (var b = 0; b < p2.length; b++) m.items.push({ id: uid('n'), type: raw.type, step: raw.step, octave: raw.octave, duration: p2[b].duration, dot: p2[b].dot, tie: raw.type === 'note', accidental: (first && b === 0) ? (raw.accidental || '') : '', tuplet: 0, finger: (first && b === 0) ? (raw.finger || '') : '', organetto: (first && b === 0) ? (raw.organetto || '') : '', fermata: false });
+          for (var b = 0; b < p2.length; b++) m.items.push({ id: uid('n'), type: raw.type, step: raw.step, octave: raw.octave, more: (raw.more || []).map(function(h) { return { step: h.step, octave: h.octave, accidental: (first && b === 0) ? h.accidental : '' }; }), duration: p2[b].duration, dot: p2[b].dot, tie: raw.type === 'note', accidental: (first && b === 0) ? (raw.accidental || '') : '', tuplet: 0, finger: (first && b === 0) ? (raw.finger || '') : '', organetto: (first && b === 0) ? (raw.organetto || '') : '', fermata: false });
           rem = ratSub(rem, avail); first = false; bIdx++; used = rat(0, 1);
         }
       }
@@ -2119,7 +2179,7 @@ window.onerror = function(msg, src, line) {
       '<label class="modal-label">Ending Text / Number (e.g. 1., 2., 1-2, D.S. 1-2 ⊕ POI CODA)</label>' +
       '<input id="vTxt" class="modal-input" type="text" value="' + escAttr(m.voltaText || '') + '">' +
       '<div class="modal-row">' +
-      '<label>Span bars: <input id="vSpan" type="number" min="1" max="8" value="' + (m.voltaSpan || 1) + '" class="modal-input" style="width:68px;display:inline;margin:0 0 0 6px"></label>' +
+      '<label>Span bars: <input id="vSpan" type="number" min="1" max="64" value="' + (m.voltaSpan || 1) + '" class="modal-input" style="width:68px;display:inline;margin:0 0 0 6px"></label>' +
       '<label style="display:flex;align-items:center;gap:5px;font-size:13px;"><input id="vOpen" type="checkbox"' + (m.voltaOpenRight ? ' checked' : '') + '> Open right end</label>' +
       '</div>' +
       '<div class="modal-actions"><button id="vDel" class="btn-danger">Delete</button><button id="vCan">Cancel</button><button id="vOk" class="primary">Apply</button></div>',
@@ -2129,7 +2189,7 @@ window.onerror = function(msg, src, line) {
         box.querySelector('#vDel').onclick = function() { m.voltaText = ''; close(); pushHistory(); renderAll(); };
         box.querySelector('#vOk').onclick = function() {
           m.voltaText = inp.value.trim();
-          m.voltaSpan = Math.max(1, Math.min(8, parseInt(box.querySelector('#vSpan').value, 10) || 1));
+          m.voltaSpan = Math.max(1, Math.min(64, parseInt(box.querySelector('#vSpan').value, 10) || 1));
           m.voltaOpenRight = !!box.querySelector('#vOpen').checked;
           close(); pushHistory(); renderAll();
         };
@@ -2195,6 +2255,38 @@ window.onerror = function(msg, src, line) {
   function escAttr(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 
   /* ===== Insert Item ===== */
+  /* A note can carry extra pitches in "more": played together, same length. */
+  function isStacking(sel) { return !!(sel && sel.type === 'note' && state.stackId === sel.id); }
+  function pitches(it) { return [it].concat(it.more || []); }
+  function headList(it, staffTop) {
+    return pitches(it).map(function(h) {
+      var d = diatonicOf(h.step, h.octave);
+      return { d: d, y: diatonicToY(d, staffTop), acc: h.accidental };
+    }).sort(function(a, b) { return a.d - b.d; });
+  }
+  function drawHeads(g, it, x, staffTop, stemUp) {
+    var heads = headList(it, staffTop), hollow = it.duration === 'whole' || it.duration === 'half';
+    /* Neighbouring notes sit on opposite sides of the stem. */
+    var order = stemUp ? heads : heads.slice().reverse(), prev = null;
+    order.forEach(function(h) {
+      h.flip = !!(prev && !prev.flip && Math.abs(h.d - prev.d) === 1);
+      prev = h;
+    });
+    var shifted = heads.some(function(h) { return h.flip; }), accN = 0;
+    heads.forEach(function(h) {
+      var hx = x + (h.flip ? (stemUp ? 9.4 : -9.4) : 0);
+      drawLedger(g, h.d, hx, staffTop);
+      if (h.acc) { drawAccGlyph(g, h.acc, x - 11.5 - (shifted && !stemUp ? 9 : 0) - (accN % 2) * 8, h.y, 0.88); accN++; }
+      sEl('ellipse', {
+        cx: hx, cy: h.y, rx: it.duration === 'whole' ? 6.2 : 5.2, ry: 3.6,
+        fill: hollow ? '#ffffff' : '#111111', stroke: '#111111', 'stroke-width': hollow ? 1.9 : 0.6,
+        transform: it.duration === 'whole' ? '' : ('rotate(-22 ' + hx + ' ' + h.y + ')')
+      }, g);
+      if (it.dot) sEl('circle', { cx: x + 9.2 + (shifted && stemUp ? 9.4 : 0), cy: (h.d % 2 === 0 ? h.y - 2.6 : h.y), r: 1.9, fill: '#111' }, g);
+    });
+    return { top: heads[heads.length - 1].y, bottom: heads[0].y, mid: (heads[0].d + heads[heads.length - 1].d) / 2 };
+  }
+
   function sumQ(items) {
     var t = rat(0, 1);
     for (var i = 0; i < items.length; i++) t = ratAdd(t, itemQ(items[i]));
@@ -2232,6 +2324,7 @@ window.onerror = function(msg, src, line) {
         var piece = { id: uid('n'), type: item.type, duration: x.duration, dot: x.dot, tuplet: 0 };
         if (item.type === 'note') {
           piece.step = item.step; piece.octave = item.octave;
+          piece.more = (item.more || []).map(function(h) { return { step: h.step, octave: h.octave, accidental: made.length ? '' : h.accidental }; });
           piece.tie = true; piece.accidental = ''; piece.finger = ''; piece.organetto = ''; piece.fermata = false;
         }
         made.push(piece);
@@ -2283,13 +2376,17 @@ window.onerror = function(msg, src, line) {
       if (!m.items.length) prev = null;
       m.items.forEach(function(it) {
         if (it.type !== 'note') { prev = null; return; }
-        var k = it.step + it.octave;
         var tied = !!(prev && prev.it.tie && prev.it.step === it.step && prev.it.octave === it.octave);
-        var alt;
-        if (it.accidental) { alt = accToAlter(it.accidental); mem[k] = alt; }
-        else if (tied) alt = prev.alt;
-        else alt = mem[k] !== undefined ? mem[k] : keyAltForStep(fifths, it.step);
-        var rec = { it: it, alt: alt, tieStart: false, tieStop: tied };
+        var alts = pitches(it).map(function(h) {
+          var k = h.step + h.octave;
+          if (h.accidental) { mem[k] = accToAlter(h.accidental); return mem[k]; }
+          if (tied) {
+            var j = pitches(prev.it).findIndex(function(o) { return o.step === h.step && o.octave === h.octave; });
+            if (j >= 0) return prev.alts[j];
+          }
+          return mem[k] !== undefined ? mem[k] : keyAltForStep(fifths, h.step);
+        });
+        var rec = { it: it, alts: alts, tieStart: false, tieStop: tied };
         if (tied) prev.tieStart = true;
         info[it.id] = rec;
         prev = rec;
@@ -2352,7 +2449,8 @@ window.onerror = function(msg, src, line) {
             held.len += ds;
             if (rec.tieStart) { off += ds; continue; }
             var start = held.at, len = held.len; held = null;
-            var midi = (it.octave + 1) * 12 + STEP_SEMI[it.step] + rec.alt;
+            pitches(it).forEach(function(h, hi) {
+            var midi = (h.octave + 1) * 12 + STEP_SEMI[h.step] + rec.alts[hi];
             var freq = 440 * Math.pow(2, (midi - 69) / 12);
             var o1 = ctx.createOscillator(), g = ctx.createGain();
             o1.type = 'sawtooth'; o1.frequency.setValueAtTime(freq, t0 + start);
@@ -2362,6 +2460,7 @@ window.onerror = function(msg, src, line) {
             g.gain.exponentialRampToValueAtTime(0.0008, t0 + start + Math.max(0.07, len * 0.94));
             o1.connect(filt); filt.connect(g); g.connect(ctx.destination);
             o1.start(t0 + start); o1.stop(t0 + start + len + 0.04);
+          });
           }
           off += ds;
         }
@@ -2415,35 +2514,38 @@ window.onerror = function(msg, src, line) {
           } else {
             for (var ni = 0; ni < m.items.length; ni++) {
               var it = m.items[ni];
+              pitches(it).forEach(function(h, hi) {
+              var rec = info[it.id] || {};
               xml += '      <note>\n';
+              if (hi) xml += '        <chord/>\n';
               if (it.type === 'rest') xml += '        <rest/>\n';
               else {
-                var alt = info[it.id].alt;
-                xml += '        <pitch><step>' + it.step + '</step>' + (alt ? '<alter>' + alt + '</alter>' : '') + '<octave>' + it.octave + '</octave></pitch>\n';
+                var alt = rec.alts[hi];
+                xml += '        <pitch><step>' + h.step + '</step>' + (alt ? '<alter>' + alt + '</alter>' : '') + '<octave>' + h.octave + '</octave></pitch>\n';
               }
-              var rec = info[it.id] || {};
               xml += '        <duration>' + itemDiv(it) + '</duration>\n';
               if (rec.tieStop) xml += '        <tie type="stop"/>\n';
               if (rec.tieStart) xml += '        <tie type="start"/>\n';
               xml += '        <type>' + DUR_XML_TYPE[it.duration] + '</type>\n';
               if (it.dot) xml += '        <dot/>\n';
-              if (it.accidental) xml += '        <accidental>' + (it.accidental === 'double-flat' ? 'flat-flat' : it.accidental) + '</accidental>\n';
+              if (h.accidental) xml += '        <accidental>' + (h.accidental === 'double-flat' ? 'flat-flat' : h.accidental) + '</accidental>\n';
               if (it.tuplet === 3) xml += '        <time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>\n';
               if (it.tuplet === 6) xml += '        <time-modification><actual-notes>6</actual-notes><normal-notes>4</normal-notes></time-modification>\n';
               if (it.tuplet === 9) xml += '        <time-modification><actual-notes>9</actual-notes><normal-notes>8</normal-notes></time-modification>\n';
-              if (it.fermata || it.finger || rec.tieStart || rec.tieStop) {
+              if ((!hi && (it.fermata || it.finger)) || rec.tieStart || rec.tieStop) {
                 xml += '        <notations>';
                 if (rec.tieStop) xml += '<tied type="stop"/>';
                 if (rec.tieStart) xml += '<tied type="start"/>';
-                if (it.fermata) xml += '<fermata type="upright"/>';
-                if (it.finger) xml += '<technical><fingering>' + it.finger + '</fingering></technical>';
+                if (!hi && it.fermata) xml += '<fermata type="upright"/>';
+                if (!hi && it.finger) xml += '<technical><fingering>' + it.finger + '</fingering></technical>';
                 xml += '</notations>\n';
               }
               xml += '      </note>\n';
+              });
             }
           }
-          if (m.voltaText) endings[bi + Math.min(row.measures.length - bi, m.voltaSpan || 1) - 1 + ':' + pi + ':' + ri] = m;
-          var ev = endings[bi + ':' + pi + ':' + ri];
+          if (m.voltaText) endings[Math.min(flatMeasures().length, mNum + (m.voltaSpan || 1) - 1)] = m;
+          var ev = endings[mNum];
           if (ev) xml += '      <barline location="right"><ending number="' + escAttr(ev.voltaText.replace(/[^0-9,]/g, '') || '1') + '" type="' + (ev.voltaOpenRight ? 'discontinue' : 'stop') + '"/></barline>\n';
           if (m.barlineEnd === 'repeat-end' || m.barlineEnd === 'repeat-both') xml += '      <barline location="right"><bar-style>light-heavy</bar-style><repeat direction="backward"/></barline>\n';
           else if (m.barlineEnd === 'double') xml += '      <barline location="right"><bar-style>light-light</bar-style></barline>\n';
@@ -2469,38 +2571,113 @@ window.onerror = function(msg, src, line) {
     while (n > 1 && !used(pages[n - 1])) n--;
     return n;
   }
-  function pageToJpeg(svg) {
-    return new Promise(function(resolve, reject) {
-      var copy = svg.cloneNode(true);
-      Array.prototype.slice.call(copy.querySelectorAll('.no-print')).forEach(function(n) { n.parentNode.removeChild(n); });
-      copy.setAttribute('xmlns', SVG_NS);
-      copy.setAttribute('width', PAGE_W * 3); copy.setAttribute('height', PAGE_H * 3);
-      var img = new Image();
-      img.onload = function() {
-        var c = document.createElement('canvas'); c.width = PAGE_W * 3; c.height = PAGE_H * 3;
-        var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
-        g.drawImage(img, 0, 0, c.width, c.height);
-        var bin = atob(c.toDataURL('image/jpeg', 0.92).split(',')[1]);
-        resolve({ data: bin, w: c.width, h: c.height });
-      };
-      img.onerror = reject;
-      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(copy));
-    });
+  /* The page is written as vector drawing commands, so the file stays small and sharp. */
+  function num(v) { return (Math.round(Number(v) * 1000) / 1000).toString(); }
+  function pdfColor(c) {
+    if (!c || c === 'none' || c === 'transparent') return null;
+    var h = c.replace('#', '');
+    if (h.length === 3) h = h.replace(/./g, '$&$&');
+    return [0, 2, 4].map(function(i) { return num(parseInt(h.substr(i, 2), 16) / 255); }).join(' ');
   }
-  function buildPdf(images) {
-    var out = '%PDF-1.4\n', offs = [], kids = [];
+  function pdfEllipse(cx, cy, rx, ry) {
+    var k = 0.5523, x = rx * k, y = ry * k;
+    function c(a) { return a.map(num).join(' ') + ' c '; }
+    return num(cx + rx) + ' ' + num(cy) + ' m ' +
+      c([cx + rx, cy + y, cx + x, cy + ry, cx, cy + ry]) + c([cx - x, cy + ry, cx - rx, cy + y, cx - rx, cy]) +
+      c([cx - rx, cy - y, cx - x, cy - ry, cx, cy - ry]) + c([cx + x, cy - ry, cx + rx, cy - y, cx + rx, cy]) + 'h ';
+  }
+  function pdfPath(d) {
+    var t = d.match(/[A-Za-z]|-?(\d+\.?\d*|\.\d+)(e-?\d+)?/g), i = 0, cmd = '', out = '', x = 0, y = 0;
+    function n() { return Number(t[i++]); }
+    while (i < t.length) {
+      if (/^[A-Za-z]$/.test(t[i])) cmd = t[i++];
+      if (cmd === 'Z') { out += 'h '; continue; }
+      if (cmd === 'M' || cmd === 'L') { x = n(); y = n(); out += num(x) + ' ' + num(y) + (cmd === 'M' ? ' m ' : ' l '); if (cmd === 'M') cmd = 'L'; }
+      else if (cmd === 'C') { var a = [n(), n(), n(), n(), n(), n()]; x = a[4]; y = a[5]; out += a.map(num).join(' ') + ' c '; }
+      else if (cmd === 'Q') {
+        var qx = n(), qy = n(), ex = n(), ey = n();
+        out += [x + 2 / 3 * (qx - x), y + 2 / 3 * (qy - y), ex + 2 / 3 * (qx - ex), ey + 2 / 3 * (qy - ey), ex, ey].map(num).join(' ') + ' c ';
+        x = ex; y = ey;
+      } else throw new Error('path ' + cmd);
+    }
+    return out;
+  }
+  function pdfTransform(str) {
+    var out = '';
+    (str.match(/\w+\([^)]*\)/g) || []).forEach(function(f) {
+      var name = f.split('(')[0], a = f.slice(name.length + 1, -1).split(/[ ,]+/).map(Number);
+      if (name === 'translate') out += '1 0 0 1 ' + num(a[0]) + ' ' + num(a[1] || 0) + ' cm ';
+      else if (name === 'scale') out += num(a[0]) + ' 0 0 ' + num(a.length > 1 ? a[1] : a[0]) + ' 0 0 cm ';
+      else if (name === 'rotate') {
+        var r = a[0] * Math.PI / 180, co = Math.cos(r), si = Math.sin(r), cx = a[1] || 0, cy = a[2] || 0;
+        out += [co, si, -si, co, cx - co * cx + si * cy, cy - si * cx - co * cy].map(num).join(' ') + ' cm ';
+      }
+    });
+    return out;
+  }
+  function pdfText(el) {
+    var size = Number(el.getAttribute('font-size')) || 12;
+    var bold = Number(el.getAttribute('font-weight')) >= 600, italic = el.getAttribute('font-style') === 'italic';
+    var sans = /Arial/.test(el.getAttribute('font-family') || '');
+    var font = sans ? 'F4' : (bold ? 'F2' : (italic ? 'F3' : 'F1'));
+    var swap = { '\u2019': '\x92', '\u2018': '\x91', '\u201C': '\x93', '\u201D': '\x94', '\u2013': '\x96', '\u2014': '\x97', '\u2026': '\x85', '\u266D': 'b', '\u266F': '#' };
+    var text = el.textContent, note = text.charAt(0) === '\u2669';
+    if (note) text = text.slice(1);
+    text = text.replace(/[^\x20-\x7E\xA0-\xFF]/g, function(c) { return swap[c] || '?'; });
+    var spacing = (el.getAttribute('letter-spacing') || '').indexOf('em') > 0 ? parseFloat(el.getAttribute('letter-spacing')) * size : 0;
+    var g = document.createElement('canvas').getContext('2d');
+    g.font = (italic ? 'italic ' : '') + (bold ? 'bold ' : '') + size + 'px ' + (sans ? 'Arial' : '"Times New Roman", Times, serif');
+    var lead = note ? size * 0.45 : 0;
+    var width = lead + g.measureText(text).width + spacing * text.length;
+    var anchor = el.getAttribute('text-anchor');
+    var x = Number(el.getAttribute('x')) - (anchor === 'middle' ? width / 2 : (anchor === 'end' ? width : 0));
+    var y = Number(el.getAttribute('y')), color = pdfColor(el.getAttribute('fill')) || '0 0 0', out = '';
+    if (note) {
+      out += color + ' rg ' + pdfEllipse(x + size * 0.14, y - size * 0.1, size * 0.14, size * 0.1) + 'f ' +
+        num(x + size * 0.25) + ' ' + num(y - size * 0.75) + ' ' + num(size * 0.06) + ' ' + num(size * 0.65) + ' re f ';
+    }
+    out += 'BT /' + font + ' ' + num(size) + ' Tf ' + num(spacing) + ' Tc ' + color + ' rg 1 0 0 -1 ' + num(x + lead) + ' ' + num(y) + ' Tm (' +
+      text.replace(/[\\()]/g, '\\$&') + ') Tj ET ';
+    return out;
+  }
+  function pdfElement(el) {
+    var tag = el.tagName, cls = el.getAttribute('class') || '';
+    if (cls.indexOf('no-print') >= 0) return '';
+    function a(n) { return Number(el.getAttribute(n)) || 0; }
+    var tr = el.getAttribute('transform');
+    var pre = tr ? 'q ' + pdfTransform(tr) : '', post = tr ? 'Q ' : '';
+    if (tag === 'svg' || tag === 'g') return pre + Array.prototype.map.call(el.children, pdfElement).join('') + post;
+    if (tag === 'text') return pre + pdfText(el) + post;
+    var fill = tag === 'line' ? null : pdfColor(el.getAttribute('fill') || '#000000');
+    var stroke = pdfColor(el.getAttribute('stroke'));
+    if (!fill && !stroke) return '';
+    var shape = '';
+    if (tag === 'line') shape = num(a('x1')) + ' ' + num(a('y1')) + ' m ' + num(a('x2')) + ' ' + num(a('y2')) + ' l ';
+    else if (tag === 'rect') shape = [a('x'), a('y'), a('width'), a('height')].map(num).join(' ') + ' re ';
+    else if (tag === 'circle') shape = pdfEllipse(a('cx'), a('cy'), a('r'), a('r'));
+    else if (tag === 'ellipse') shape = pdfEllipse(a('cx'), a('cy'), a('rx'), a('ry'));
+    else if (tag === 'path') shape = pdfPath(el.getAttribute('d'));
+    var out = pre || 'q ';
+    if (fill) out += fill + ' rg ';
+    if (stroke) out += stroke + ' RG ' + num(el.getAttribute('stroke-width') || 1) + ' w ' +
+      (el.getAttribute('stroke-linecap') === 'round' ? '1 J ' : (el.getAttribute('stroke-linecap') === 'square' ? '2 J ' : ''));
+    return out + shape + (fill && stroke ? 'B ' : (fill ? 'f ' : 'S ')) + 'Q ';
+  }
+  function buildPdf(svgs) {
+    var out = '%PDF-1.4\n', offs = [], kids = [], k = 595.28 / PAGE_W;
     function obj(n, body) { offs[n] = out.length; out += n + ' 0 obj\n' + body + '\nendobj\n'; }
-    function stream(dict, data) { return '<< ' + dict + ' /Length ' + data.length + ' >>\nstream\n' + data + '\nendstream'; }
-    images.forEach(function(im, i) {
-      var p = 3 + i * 3;
+    var fonts = ['Times-Roman', 'Times-Bold', 'Times-Italic', 'Helvetica-Bold'];
+    fonts.forEach(function(f, i) { obj(3 + i, '<< /Type /Font /Subtype /Type1 /BaseFont /' + f + ' /Encoding /WinAnsiEncoding >>'); });
+    svgs.forEach(function(svg, i) {
+      var p = 7 + i * 2;
+      var data = 'q ' + num(k) + ' 0 0 ' + num(-k) + ' 0 841.89 cm ' + pdfElement(svg) + 'Q';
       kids.push(p + ' 0 R');
-      obj(p, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /I ' + (p + 2) + ' 0 R >> >> /Contents ' + (p + 1) + ' 0 R >>');
-      obj(p + 1, stream('', 'q 595.28 0 0 841.89 0 0 cm /I Do Q'));
-      obj(p + 2, stream('/Type /XObject /Subtype /Image /Width ' + im.w + ' /Height ' + im.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode', im.data));
+      obj(p, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >> >> /Contents ' + (p + 1) + ' 0 R >>');
+      obj(p + 1, '<< /Length ' + data.length + ' >>\nstream\n' + data + '\nendstream');
     });
     obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
-    obj(2, '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + images.length + ' >>');
-    var xref = out.length, size = 3 + images.length * 3;
+    obj(2, '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + svgs.length + ' >>');
+    var xref = out.length, size = 7 + svgs.length * 2;
     out += 'xref\n0 ' + size + '\n0000000000 65535 f \n';
     for (var n = 1; n < size; n++) out += ('000000000' + offs[n]).slice(-10) + ' 00000 n \n';
     out += 'trailer\n<< /Size ' + size + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF';
@@ -2511,8 +2688,7 @@ window.onerror = function(msg, src, line) {
   function exportPdf() {
     var it = state.lang === 'it';
     var svgs = Array.prototype.slice.call(document.querySelectorAll('#pages-container svg'), 0, pagesToPrint());
-    Promise.all(svgs.map(pageToJpeg)).then(function(images) {
-      var blob = buildPdf(images);
+    new Promise(function(resolve) { resolve(buildPdf(svgs)); }).then(function(blob) {
       var name = (state.score.title || 'song').replace(/[^a-z0-9\u00C0-\u017F]+/gi, '_') + '.pdf';
       openModal('<h3>' + (it ? 'PDF pronto' : 'PDF ready') + '</h3><p>' + escAttr(name) + '</p><div class="modal-actions"><button id="pCan">' +
         (it ? 'Chiudi' : 'Close') + '</button><button id="pOk" class="primary">' + (it ? 'Salva / Condividi' : 'Save / Share') + '</button></div>', function() {
@@ -2555,6 +2731,8 @@ window.onerror = function(msg, src, line) {
     document.getElementById('btnRest').innerHTML = restIconSvg(state.duration);
     document.getElementById('btnDot').classList.toggle('active', state.dot);
     document.getElementById('btnTie').classList.toggle('active', state.tie);
+    var am = getActiveMeasure();
+    document.getElementById('btnStack').classList.toggle('active', !!(am && state.stackId && state.stackId === state.selectedNoteId && am.items.some(function(x) { return x.id === state.stackId; })));
     var tps = document.querySelectorAll('[data-tuplet]');
     for (var j = 0; j < tps.length; j++) tps[j].classList.toggle('active', Number(tps[j].getAttribute('data-tuplet')) === state.tuplet);
     var obs = document.querySelectorAll('.oct-btn');
@@ -2805,7 +2983,7 @@ window.onerror = function(msg, src, line) {
     };
     document.getElementById('btnVoltaInc').onclick = function() {
       var m = getActiveMeasure(); if (!m || !m.voltaText) return;
-      m.voltaSpan = Math.min(8, (m.voltaSpan || 1) + 1); pushHistory(); renderAll();
+      m.voltaSpan = Math.min(64, (m.voltaSpan || 1) + 1); pushHistory(); renderAll();
     };
     document.getElementById('btnFermata').onclick = function() {
       var m = getActiveMeasure(); if (!m) return;
@@ -2899,12 +3077,19 @@ window.onerror = function(msg, src, line) {
     for (var oc = 0; oc < octs.length; oc++) octs[oc].onclick = function() {
       state.octave = Number(this.getAttribute('data-oct'));
       var m = getActiveMeasure(), sel = m && m.items.find(function(x) { return x.id === state.selectedNoteId; });
-      if (sel && sel.type === 'note') { sel.octave = state.octave; pushHistory(); renderAll(); } else syncUIState();
+      if (sel && sel.type === 'note' && !isStacking(sel)) { sel.octave = state.octave; pushHistory(); renderAll(); } else syncUIState();
     };
     var notes = document.querySelectorAll('.note-btn');
     for (var nb = 0; nb < notes.length; nb++) notes[nb].onclick = function() {
       var m = getActiveMeasure(); if (!m) return;
       var sel = m.items.find(function(x) { return x.id === state.selectedNoteId; });
+      if (isStacking(sel)) {
+        var h = { step: this.getAttribute('data-step'), octave: state.octave, accidental: state.accidental };
+        if (!pitches(sel).some(function(o) { return o.step === h.step && o.octave === h.octave; })) {
+          sel.more = (sel.more || []).concat([h]); state.accidental = ''; pushHistory(); renderAll();
+        }
+        return;
+      }
       if (sel && sel.type === 'note') { sel.step = this.getAttribute('data-step'); sel.octave = state.octave; pushHistory(); renderAll(); }
       else insertItem({ id: uid('n'), type: 'note', step: this.getAttribute('data-step'), octave: state.octave, duration: state.duration, dot: state.dot, tie: state.tie, accidental: state.accidental, tuplet: state.tuplet, finger: '', organetto: '', fermata: false });
     };
@@ -2912,8 +3097,18 @@ window.onerror = function(msg, src, line) {
     for (var ac = 0; ac < accs.length; ac++) accs[ac].onclick = function() {
       var a = this.getAttribute('data-acc');
       var m = getActiveMeasure(), sel = m && m.items.find(function(x) { return x.id === state.selectedNoteId; });
-      if (sel && sel.type === 'note') { sel.accidental = sel.accidental === a ? '' : a; pushHistory(); renderAll(); }
+      if (sel && sel.type === 'note' && !isStacking(sel)) { sel.accidental = sel.accidental === a ? '' : a; pushHistory(); renderAll(); }
       else { state.accidental = state.accidental === a ? '' : a; syncUIState(); }
+    };
+    document.getElementById('btnStack').onclick = function() {
+      var m = getActiveMeasure(); if (!m) return;
+      var list = m.items.filter(function(x) { return x.type === 'note'; });
+      if (!list.length) { toast(state.lang === 'it' ? 'Scrivi prima una nota in questa battuta' : 'Write a note in this bar first'); return; }
+      var i = list.findIndex(function(x) { return x.id === state.stackId && x.id === state.selectedNoteId; });
+      var next = list[i + 1];
+      state.stackId = state.selectedNoteId = next ? next.id : null;
+      state.selectedChordId = null; state.accidental = '';
+      renderAll();
     };
     document.getElementById('btnPrev').onclick = function() {
       var m = getActiveMeasure(); if (!m || !m.items.length) return;
@@ -2931,6 +3126,8 @@ window.onerror = function(msg, src, line) {
     };
     document.getElementById('btnDel').onclick = function() {
       var m = getActiveMeasure(); if (!m || !m.items.length) return;
+      var st = m.items.find(function(x) { return x.id === state.selectedNoteId; });
+      if (isStacking(st) && st.more && st.more.length) { st.more.pop(); pushHistory(); renderAll(); return; }
       if (state.selectedNoteId) { m.items = m.items.filter(function(x) { return x.id !== state.selectedNoteId; }); state.selectedNoteId = null; }
       else m.items.pop();
       pushHistory(); renderAll();
