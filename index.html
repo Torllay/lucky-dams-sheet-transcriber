@@ -515,6 +515,7 @@
     .sheet-page { height: 296mm !important; overflow: hidden !important; }
     .sheet-page svg { display: block !important; width: 210mm !important; height: 296mm !important; }
   }
+  .nav-btn.active { background: #d97706 !important; color: #fff !important; }
 </style>
 </head>
 <body>
@@ -726,6 +727,7 @@
 
     <!-- Nav / Delete -->
     <div class="tb-row">
+      <button class="nav-btn" id="btnStack" data-tip="stack" aria-label="Stack Notes">+&#9834;</button>
       <button class="nav-btn" id="btnPrev" data-tip="prevNote" aria-label="Previous Note">‹</button>
       <button class="nav-btn" id="btnNext" data-tip="nextNote" aria-label="Next Note">›</button>
       <button class="nav-btn" id="btnDel" data-tip="delNote" aria-label="Delete Note">⌫</button>
@@ -890,6 +892,7 @@ window.onerror = function(msg, src, line) {
       coda: ['Coda', 'Toggles the Coda target mark above the selected bar.'],
       volta1: ['1st Ending Bracket (1.)', 'Adds/toggles a closed 1st ending bracket. Double-click or double-tap the bracket on the page to edit its text/number, span, or hook!'],
       volta2: ['2nd Ending Bracket (2.)', 'Adds/toggles an open 2nd ending bracket. Double-click or double-tap the bracket on the page to edit its text/number, span, or hook!'],
+      stack: ['Stack Notes', 'Highlights a note in the selected bar; tap again for the next one. Then pick the octave and tap a note to play it at the same time. ⌫ removes the last note added.'],
       voltaSpan: ['Volta Span', 'Shrinks or extends how many measures the selected Volta bracket spans across.'],
       fermata: ['Fermata', 'Toggles a fermata above the selected note (or bar center if empty). Auto-scooches above bellows and fingerings!'],
       chordRoot: ['Quick Chord', 'Adds this chord to the selected bar. Double-click/double-tap any chord on the sheet to edit extensions (C7, A-, F#m7) and drag to move!'],
@@ -952,6 +955,7 @@ window.onerror = function(msg, src, line) {
       coda: ['Coda', 'Attiva/rimuove la Coda sopra la battuta.'],
       volta1: ['1ª Volta (1.)', 'Inserisce una parentesi di 1ª volta. Doppio clic o doppio tocco sulla parentesi per cambiare testo/numero, estensione o gancio!'],
       volta2: ['2ª Volta (2.)', 'Inserisce una parentesi di 2ª volta aperta. Doppio clic o doppio tocco per modificarla!'],
+      stack: ['Note Insieme', 'Evidenzia una nota della battuta; tocca ancora per la successiva. Poi scegli l’ottava e tocca una nota per suonarla insieme. ⌫ toglie l’ultima nota aggiunta.'],
       voltaSpan: ['Estensione Volta', 'Riduce o estende su quante battute si allunga la parentesi di volta.'],
       fermata: ['Corona', 'Attiva/rimuove la corona sopra la nota selezionata o la battuta.'],
       chordRoot: ['Accordo Rapido', 'Inserisce questo accordo. Doppio clic/doppio tocco per modificare (C7, A-, ecc.) e trascina per spostarlo!'],
@@ -1082,7 +1086,7 @@ window.onerror = function(msg, src, line) {
   var state = {
     score: null, lang: 'en', zoom: 1, inspectMode: false,
     duration: 'quarter', dot: false, tie: false, tuplet: 0, octave: 4, accidental: '',
-    activeMeasureId: null, selectedNoteId: null, selectedChordId: null,
+    activeMeasureId: null, stackId: null, selectedNoteId: null, selectedChordId: null,
     history: [], historyIdx: -1,
     playing: false, playTimers: [], audioCtx: null
   };
@@ -1757,7 +1761,8 @@ window.onerror = function(msg, src, line) {
               rec.it._d = d;
               rec.it._y = diatonicToY(d, staffTop);
               rec.it._stemUp = d < 4;
-              if (rec.it._y + 8 > lowEnv) lowEnv = rec.it._y + 8;
+              var lowY = headList(rec.it, staffTop)[0].y;
+              if (lowY + 8 > lowEnv) lowEnv = lowY + 8;
             }
             posArr.push({ it: rec.it, x: nx, startQ: rec.startQ });
           }
@@ -1839,13 +1844,19 @@ window.onerror = function(msg, src, line) {
             ti++;
           }
 
+          function tieCurves(it, x1, x2, dir, bend) {
+            headList(it, staffTop).forEach(function(h) {
+              var y = h.y + dir * 6;
+              sEl('path', { d: 'M' + x1 + ' ' + y + ' Q' + ((x1 + x2) / 2) + ' ' + (y + dir * bend) + ' ' + x2 + ' ' + y, fill: 'none', stroke: '#111', 'stroke-width': 1.2 }, svg);
+            });
+          }
+
           // Tie arriving from the previous bar: one curve on the same line, a short lead-in after a line break
           var all = flatMeasures(), prevBar = all[all.indexOf(m) - 1];
           var from = prevBar && prevBar.items[prevBar.items.length - 1], to = posArr[0];
           if (from && from.tie && from.type === 'note' && to.it.type === 'note' && from.step === to.it.step && from.octave === to.it.octave) {
-            var td = to.it._stemUp ? 1 : -1, ty0 = to.it._y + td * 6;
             var x0t = idx > 0 && lastPos ? lastPos + 4 : mx + 1;
-            sEl('path', { d: 'M' + x0t + ' ' + ty0 + ' Q' + ((x0t + to.x - 4) / 2) + ' ' + (ty0 + td * 9) + ' ' + (to.x - 4) + ' ' + ty0, fill: 'none', stroke: '#111', 'stroke-width': 1.2 }, svg);
+            tieCurves(to.it, x0t, to.x - 4, to.it._stemUp ? 1 : -1, 9);
           }
           lastPos = posArr[posArr.length - 1].x;
 
@@ -1855,12 +1866,8 @@ window.onerror = function(msg, src, line) {
             if (a.it.type !== 'note' || !a.it.tie) continue;
             var b = posArr[z + 1];
             var dir = a.it._stemUp ? 1 : -1;
-            var sy = a.it._y + dir * 6;
-            if (b && b.it.type === 'note' && b.it.step === a.it.step && b.it.octave === a.it.octave) {
-              sEl('path', { d: 'M' + (a.x + 4) + ' ' + sy + ' Q' + ((a.x + b.x) / 2) + ' ' + (sy + dir * 9) + ' ' + (b.x - 4) + ' ' + sy, fill: 'none', stroke: '#111', 'stroke-width': 1.2 }, svg);
-            } else if (!b && !joinsNext(row, idx, a.it)) {
-              sEl('path', { d: 'M' + (a.x + 4) + ' ' + sy + ' Q' + ((a.x + mx + bw) / 2) + ' ' + (sy + dir * 8) + ' ' + (mx + bw + 5) + ' ' + sy, fill: 'none', stroke: '#111', 'stroke-width': 1.2 }, svg);
-            }
+            if (b && b.it.type === 'note' && b.it.step === a.it.step && b.it.octave === a.it.octave) tieCurves(a.it, a.x + 4, b.x - 4, dir, 9);
+            else if (!b && !joinsNext(row, idx, a.it)) tieCurves(a.it, a.x + 4, mx + bw + 5, dir, 8);
           }
 
           if (isActive && !state.selectedNoteId && ratCmp(usedQ, capQ) < 0) {
@@ -1984,25 +1991,18 @@ window.onerror = function(msg, src, line) {
       drawRestOnSheet(g, it.duration, x, staffTop);
       if (it.dot) sEl('circle', { cx: x + 9, cy: staffTop + 12, r: 1.9, fill: '#111' }, g);
     } else {
-      drawLedger(g, it._d, x, staffTop);
-      if (it.accidental) drawAccGlyph(g, it.accidental, x - 11.5, it._y, 0.88);
-      if (isSel) sEl('circle', { class: 'no-print', cx: x, cy: it._y, r: 10, fill: 'rgba(217,119,6,0.22)', stroke: '#d97706', 'stroke-width': 1.2 }, g);
+      var ext = headList(it, staffTop);
+      it._stemUp = (ext[0].d + ext[ext.length - 1].d) / 2 < 4;
+      if (isSel) ext.forEach(function(h) { sEl('circle', { class: 'no-print', cx: x, cy: h.y, r: 10, fill: 'rgba(217,119,6,0.22)', stroke: '#d97706', 'stroke-width': 1.2 }, g); });
+      var box = drawHeads(g, it, x, staffTop, it._stemUp);
 
-      var hollow = it.duration === 'whole' || it.duration === 'half';
-      sEl('ellipse', {
-        cx: x, cy: it._y, rx: it.duration === 'whole' ? 6.2 : 5.2, ry: 3.6,
-        fill: hollow ? '#ffffff' : '#111111', stroke: '#111111', 'stroke-width': hollow ? 1.9 : 0.6,
-        transform: it.duration === 'whole' ? '' : ('rotate(-22 ' + x + ' ' + it._y + ')')
-      }, g);
-      if (it.dot) sEl('circle', { cx: x + 9.2, cy: (it._d % 2 === 0 ? it._y - 2.6 : it._y), r: 1.9, fill: '#111' }, g);
-
-      var topY = it._y - 5;
+      var topY = box.top - 5;
       if (it.duration !== 'whole') {
         var sx = it._stemUp ? x + 4.5 : x - 4.5;
         var flags = DUR_FLAGS[it.duration] || 0;
         var stemLen = 26 + Math.max(0, flags - 2) * 5;
-        var sy2 = it._stemUp ? it._y - stemLen : it._y + stemLen;
-        sEl('line', { x1: sx, y1: it._y, x2: sx, y2: sy2, stroke: '#111', 'stroke-width': 1.2 }, g);
+        var sy2 = it._stemUp ? box.top - stemLen : box.bottom + stemLen;
+        sEl('line', { x1: sx, y1: it._stemUp ? box.bottom : box.top, x2: sx, y2: sy2, stroke: '#111', 'stroke-width': 1.2 }, g);
         topY = Math.min(topY, sy2);
         for (var f = 0; f < flags; f++) {
           var off = it._stemUp ? f * 4.8 : -f * 4.8;
@@ -2035,21 +2035,18 @@ window.onerror = function(msg, src, line) {
     }
     var extra = Math.max(0, maxFlags - 2) * 5;
     var baseY = stemUp
-      ? Math.min.apply(null, group.map(function(g) { return g.it._y; })) - (26 + extra)
-      : Math.max.apply(null, group.map(function(g) { return g.it._y; })) + (26 + extra);
+      ? Math.min.apply(null, group.map(function(g) { return headList(g.it, staffTop).pop().y; })) - (26 + extra)
+      : Math.max.apply(null, group.map(function(g) { return headList(g.it, staffTop)[0].y; })) + (26 + extra);
 
     for (var k = 0; k < group.length; k++) {
       (function(p) {
         p.it._stemUp = stemUp;
         var isSel = p.it.id === state.selectedNoteId;
         var g = sEl('g', { style: 'cursor:pointer' }, svg);
-        drawLedger(g, p.it._d, p.x, staffTop);
-        if (p.it.accidental) drawAccGlyph(g, p.it.accidental, p.x - 11.5, p.it._y, 0.88);
-        if (isSel) sEl('circle', { class: 'no-print', cx: p.x, cy: p.it._y, r: 10, fill: 'rgba(217,119,6,0.22)', stroke: '#d97706', 'stroke-width': 1.2 }, g);
-        sEl('ellipse', { cx: p.x, cy: p.it._y, rx: 5.2, ry: 3.6, fill: '#111', transform: 'rotate(-22 ' + p.x + ' ' + p.it._y + ')' }, g);
-        if (p.it.dot) sEl('circle', { cx: p.x + 9.2, cy: (p.it._d % 2 === 0 ? p.it._y - 2.6 : p.it._y), r: 1.9, fill: '#111' }, g);
-        sEl('line', { x1: p.x + sOff, y1: p.it._y, x2: p.x + sOff, y2: baseY, stroke: '#111', 'stroke-width': 1.2 }, g);
-        pushBox(p.x - 6, p.x + 6, Math.min(p.it._y - 5, baseY));
+        if (isSel) headList(p.it, staffTop).forEach(function(h) { sEl('circle', { class: 'no-print', cx: p.x, cy: h.y, r: 10, fill: 'rgba(217,119,6,0.22)', stroke: '#d97706', 'stroke-width': 1.2 }, g); });
+        var box = drawHeads(g, p.it, p.x, staffTop, stemUp);
+        sEl('line', { x1: p.x + sOff, y1: stemUp ? box.bottom : box.top, x2: p.x + sOff, y2: baseY, stroke: '#111', 'stroke-width': 1.2 }, g);
+        pushBox(p.x - 6, p.x + 6, Math.min(box.top - 5, baseY));
         g.addEventListener('click', function(e) {
           e.stopPropagation();
           state.activeMeasureId = m.id; state.selectedNoteId = p.it.id; state.selectedChordId = null; renderAll();
@@ -2131,13 +2128,13 @@ window.onerror = function(msg, src, line) {
           if (first) m.items.push(raw);
           else {
             var p1 = decomposeQ(rem);
-            for (var a = 0; a < p1.length; a++) m.items.push({ id: uid('n'), type: raw.type, step: raw.step, octave: raw.octave, duration: p1[a].duration, dot: p1[a].dot, tie: a < p1.length - 1 ? true : !!raw.tie, accidental: '', tuplet: 0, finger: '', organetto: '', fermata: false });
+            for (var a = 0; a < p1.length; a++) m.items.push({ id: uid('n'), type: raw.type, step: raw.step, octave: raw.octave, more: (raw.more || []).map(function(h) { return { step: h.step, octave: h.octave, accidental: false ? h.accidental : '' }; }), duration: p1[a].duration, dot: p1[a].dot, tie: a < p1.length - 1 ? true : !!raw.tie, accidental: '', tuplet: 0, finger: '', organetto: '', fermata: false });
           }
           used = ratAdd(used, rem); rem = rat(0, 1);
           if (ratCmp(used, cap) === 0) { bIdx++; used = rat(0, 1); }
         } else {
           var p2 = decomposeQ(avail);
-          for (var b = 0; b < p2.length; b++) m.items.push({ id: uid('n'), type: raw.type, step: raw.step, octave: raw.octave, duration: p2[b].duration, dot: p2[b].dot, tie: raw.type === 'note', accidental: (first && b === 0) ? (raw.accidental || '') : '', tuplet: 0, finger: (first && b === 0) ? (raw.finger || '') : '', organetto: (first && b === 0) ? (raw.organetto || '') : '', fermata: false });
+          for (var b = 0; b < p2.length; b++) m.items.push({ id: uid('n'), type: raw.type, step: raw.step, octave: raw.octave, more: (raw.more || []).map(function(h) { return { step: h.step, octave: h.octave, accidental: (first && b === 0) ? h.accidental : '' }; }), duration: p2[b].duration, dot: p2[b].dot, tie: raw.type === 'note', accidental: (first && b === 0) ? (raw.accidental || '') : '', tuplet: 0, finger: (first && b === 0) ? (raw.finger || '') : '', organetto: (first && b === 0) ? (raw.organetto || '') : '', fermata: false });
           rem = ratSub(rem, avail); first = false; bIdx++; used = rat(0, 1);
         }
       }
@@ -2258,6 +2255,38 @@ window.onerror = function(msg, src, line) {
   function escAttr(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 
   /* ===== Insert Item ===== */
+  /* A note can carry extra pitches in "more": played together, same length. */
+  function isStacking(sel) { return !!(sel && sel.type === 'note' && state.stackId === sel.id); }
+  function pitches(it) { return [it].concat(it.more || []); }
+  function headList(it, staffTop) {
+    return pitches(it).map(function(h) {
+      var d = diatonicOf(h.step, h.octave);
+      return { d: d, y: diatonicToY(d, staffTop), acc: h.accidental };
+    }).sort(function(a, b) { return a.d - b.d; });
+  }
+  function drawHeads(g, it, x, staffTop, stemUp) {
+    var heads = headList(it, staffTop), hollow = it.duration === 'whole' || it.duration === 'half';
+    /* Neighbouring notes sit on opposite sides of the stem. */
+    var order = stemUp ? heads : heads.slice().reverse(), prev = null;
+    order.forEach(function(h) {
+      h.flip = !!(prev && !prev.flip && Math.abs(h.d - prev.d) === 1);
+      prev = h;
+    });
+    var shifted = heads.some(function(h) { return h.flip; }), accN = 0;
+    heads.forEach(function(h) {
+      var hx = x + (h.flip ? (stemUp ? 9.4 : -9.4) : 0);
+      drawLedger(g, h.d, hx, staffTop);
+      if (h.acc) { drawAccGlyph(g, h.acc, x - 11.5 - (shifted && !stemUp ? 9 : 0) - (accN % 2) * 8, h.y, 0.88); accN++; }
+      sEl('ellipse', {
+        cx: hx, cy: h.y, rx: it.duration === 'whole' ? 6.2 : 5.2, ry: 3.6,
+        fill: hollow ? '#ffffff' : '#111111', stroke: '#111111', 'stroke-width': hollow ? 1.9 : 0.6,
+        transform: it.duration === 'whole' ? '' : ('rotate(-22 ' + hx + ' ' + h.y + ')')
+      }, g);
+      if (it.dot) sEl('circle', { cx: x + 9.2 + (shifted && stemUp ? 9.4 : 0), cy: (h.d % 2 === 0 ? h.y - 2.6 : h.y), r: 1.9, fill: '#111' }, g);
+    });
+    return { top: heads[heads.length - 1].y, bottom: heads[0].y, mid: (heads[0].d + heads[heads.length - 1].d) / 2 };
+  }
+
   function sumQ(items) {
     var t = rat(0, 1);
     for (var i = 0; i < items.length; i++) t = ratAdd(t, itemQ(items[i]));
@@ -2295,6 +2324,7 @@ window.onerror = function(msg, src, line) {
         var piece = { id: uid('n'), type: item.type, duration: x.duration, dot: x.dot, tuplet: 0 };
         if (item.type === 'note') {
           piece.step = item.step; piece.octave = item.octave;
+          piece.more = (item.more || []).map(function(h) { return { step: h.step, octave: h.octave, accidental: made.length ? '' : h.accidental }; });
           piece.tie = true; piece.accidental = ''; piece.finger = ''; piece.organetto = ''; piece.fermata = false;
         }
         made.push(piece);
@@ -2346,13 +2376,17 @@ window.onerror = function(msg, src, line) {
       if (!m.items.length) prev = null;
       m.items.forEach(function(it) {
         if (it.type !== 'note') { prev = null; return; }
-        var k = it.step + it.octave;
         var tied = !!(prev && prev.it.tie && prev.it.step === it.step && prev.it.octave === it.octave);
-        var alt;
-        if (it.accidental) { alt = accToAlter(it.accidental); mem[k] = alt; }
-        else if (tied) alt = prev.alt;
-        else alt = mem[k] !== undefined ? mem[k] : keyAltForStep(fifths, it.step);
-        var rec = { it: it, alt: alt, tieStart: false, tieStop: tied };
+        var alts = pitches(it).map(function(h) {
+          var k = h.step + h.octave;
+          if (h.accidental) { mem[k] = accToAlter(h.accidental); return mem[k]; }
+          if (tied) {
+            var j = pitches(prev.it).findIndex(function(o) { return o.step === h.step && o.octave === h.octave; });
+            if (j >= 0) return prev.alts[j];
+          }
+          return mem[k] !== undefined ? mem[k] : keyAltForStep(fifths, h.step);
+        });
+        var rec = { it: it, alts: alts, tieStart: false, tieStop: tied };
         if (tied) prev.tieStart = true;
         info[it.id] = rec;
         prev = rec;
@@ -2415,7 +2449,8 @@ window.onerror = function(msg, src, line) {
             held.len += ds;
             if (rec.tieStart) { off += ds; continue; }
             var start = held.at, len = held.len; held = null;
-            var midi = (it.octave + 1) * 12 + STEP_SEMI[it.step] + rec.alt;
+            pitches(it).forEach(function(h, hi) {
+            var midi = (h.octave + 1) * 12 + STEP_SEMI[h.step] + rec.alts[hi];
             var freq = 440 * Math.pow(2, (midi - 69) / 12);
             var o1 = ctx.createOscillator(), g = ctx.createGain();
             o1.type = 'sawtooth'; o1.frequency.setValueAtTime(freq, t0 + start);
@@ -2425,6 +2460,7 @@ window.onerror = function(msg, src, line) {
             g.gain.exponentialRampToValueAtTime(0.0008, t0 + start + Math.max(0.07, len * 0.94));
             o1.connect(filt); filt.connect(g); g.connect(ctx.destination);
             o1.start(t0 + start); o1.stop(t0 + start + len + 0.04);
+          });
           }
           off += ds;
         }
@@ -2478,31 +2514,34 @@ window.onerror = function(msg, src, line) {
           } else {
             for (var ni = 0; ni < m.items.length; ni++) {
               var it = m.items[ni];
+              pitches(it).forEach(function(h, hi) {
+              var rec = info[it.id] || {};
               xml += '      <note>\n';
+              if (hi) xml += '        <chord/>\n';
               if (it.type === 'rest') xml += '        <rest/>\n';
               else {
-                var alt = info[it.id].alt;
-                xml += '        <pitch><step>' + it.step + '</step>' + (alt ? '<alter>' + alt + '</alter>' : '') + '<octave>' + it.octave + '</octave></pitch>\n';
+                var alt = rec.alts[hi];
+                xml += '        <pitch><step>' + h.step + '</step>' + (alt ? '<alter>' + alt + '</alter>' : '') + '<octave>' + h.octave + '</octave></pitch>\n';
               }
-              var rec = info[it.id] || {};
               xml += '        <duration>' + itemDiv(it) + '</duration>\n';
               if (rec.tieStop) xml += '        <tie type="stop"/>\n';
               if (rec.tieStart) xml += '        <tie type="start"/>\n';
               xml += '        <type>' + DUR_XML_TYPE[it.duration] + '</type>\n';
               if (it.dot) xml += '        <dot/>\n';
-              if (it.accidental) xml += '        <accidental>' + (it.accidental === 'double-flat' ? 'flat-flat' : it.accidental) + '</accidental>\n';
+              if (h.accidental) xml += '        <accidental>' + (h.accidental === 'double-flat' ? 'flat-flat' : h.accidental) + '</accidental>\n';
               if (it.tuplet === 3) xml += '        <time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>\n';
               if (it.tuplet === 6) xml += '        <time-modification><actual-notes>6</actual-notes><normal-notes>4</normal-notes></time-modification>\n';
               if (it.tuplet === 9) xml += '        <time-modification><actual-notes>9</actual-notes><normal-notes>8</normal-notes></time-modification>\n';
-              if (it.fermata || it.finger || rec.tieStart || rec.tieStop) {
+              if ((!hi && (it.fermata || it.finger)) || rec.tieStart || rec.tieStop) {
                 xml += '        <notations>';
                 if (rec.tieStop) xml += '<tied type="stop"/>';
                 if (rec.tieStart) xml += '<tied type="start"/>';
-                if (it.fermata) xml += '<fermata type="upright"/>';
-                if (it.finger) xml += '<technical><fingering>' + it.finger + '</fingering></technical>';
+                if (!hi && it.fermata) xml += '<fermata type="upright"/>';
+                if (!hi && it.finger) xml += '<technical><fingering>' + it.finger + '</fingering></technical>';
                 xml += '</notations>\n';
               }
               xml += '      </note>\n';
+              });
             }
           }
           if (m.voltaText) endings[Math.min(flatMeasures().length, mNum + (m.voltaSpan || 1) - 1)] = m;
@@ -2692,6 +2731,8 @@ window.onerror = function(msg, src, line) {
     document.getElementById('btnRest').innerHTML = restIconSvg(state.duration);
     document.getElementById('btnDot').classList.toggle('active', state.dot);
     document.getElementById('btnTie').classList.toggle('active', state.tie);
+    var am = getActiveMeasure();
+    document.getElementById('btnStack').classList.toggle('active', !!(am && state.stackId && state.stackId === state.selectedNoteId && am.items.some(function(x) { return x.id === state.stackId; })));
     var tps = document.querySelectorAll('[data-tuplet]');
     for (var j = 0; j < tps.length; j++) tps[j].classList.toggle('active', Number(tps[j].getAttribute('data-tuplet')) === state.tuplet);
     var obs = document.querySelectorAll('.oct-btn');
@@ -3036,12 +3077,19 @@ window.onerror = function(msg, src, line) {
     for (var oc = 0; oc < octs.length; oc++) octs[oc].onclick = function() {
       state.octave = Number(this.getAttribute('data-oct'));
       var m = getActiveMeasure(), sel = m && m.items.find(function(x) { return x.id === state.selectedNoteId; });
-      if (sel && sel.type === 'note') { sel.octave = state.octave; pushHistory(); renderAll(); } else syncUIState();
+      if (sel && sel.type === 'note' && !isStacking(sel)) { sel.octave = state.octave; pushHistory(); renderAll(); } else syncUIState();
     };
     var notes = document.querySelectorAll('.note-btn');
     for (var nb = 0; nb < notes.length; nb++) notes[nb].onclick = function() {
       var m = getActiveMeasure(); if (!m) return;
       var sel = m.items.find(function(x) { return x.id === state.selectedNoteId; });
+      if (isStacking(sel)) {
+        var h = { step: this.getAttribute('data-step'), octave: state.octave, accidental: state.accidental };
+        if (!pitches(sel).some(function(o) { return o.step === h.step && o.octave === h.octave; })) {
+          sel.more = (sel.more || []).concat([h]); state.accidental = ''; pushHistory(); renderAll();
+        }
+        return;
+      }
       if (sel && sel.type === 'note') { sel.step = this.getAttribute('data-step'); sel.octave = state.octave; pushHistory(); renderAll(); }
       else insertItem({ id: uid('n'), type: 'note', step: this.getAttribute('data-step'), octave: state.octave, duration: state.duration, dot: state.dot, tie: state.tie, accidental: state.accidental, tuplet: state.tuplet, finger: '', organetto: '', fermata: false });
     };
@@ -3049,8 +3097,18 @@ window.onerror = function(msg, src, line) {
     for (var ac = 0; ac < accs.length; ac++) accs[ac].onclick = function() {
       var a = this.getAttribute('data-acc');
       var m = getActiveMeasure(), sel = m && m.items.find(function(x) { return x.id === state.selectedNoteId; });
-      if (sel && sel.type === 'note') { sel.accidental = sel.accidental === a ? '' : a; pushHistory(); renderAll(); }
+      if (sel && sel.type === 'note' && !isStacking(sel)) { sel.accidental = sel.accidental === a ? '' : a; pushHistory(); renderAll(); }
       else { state.accidental = state.accidental === a ? '' : a; syncUIState(); }
+    };
+    document.getElementById('btnStack').onclick = function() {
+      var m = getActiveMeasure(); if (!m) return;
+      var list = m.items.filter(function(x) { return x.type === 'note'; });
+      if (!list.length) { toast(state.lang === 'it' ? 'Scrivi prima una nota in questa battuta' : 'Write a note in this bar first'); return; }
+      var i = list.findIndex(function(x) { return x.id === state.stackId && x.id === state.selectedNoteId; });
+      var next = list[i + 1];
+      state.stackId = state.selectedNoteId = next ? next.id : null;
+      state.selectedChordId = null; state.accidental = '';
+      renderAll();
     };
     document.getElementById('btnPrev').onclick = function() {
       var m = getActiveMeasure(); if (!m || !m.items.length) return;
@@ -3068,6 +3126,8 @@ window.onerror = function(msg, src, line) {
     };
     document.getElementById('btnDel').onclick = function() {
       var m = getActiveMeasure(); if (!m || !m.items.length) return;
+      var st = m.items.find(function(x) { return x.id === state.selectedNoteId; });
+      if (isStacking(st) && st.more && st.more.length) { st.more.pop(); pushHistory(); renderAll(); return; }
       if (state.selectedNoteId) { m.items = m.items.filter(function(x) { return x.id !== state.selectedNoteId; }); state.selectedNoteId = null; }
       else m.items.pop();
       pushHistory(); renderAll();
