@@ -1182,6 +1182,49 @@ window.onerror = function(msg, src, line) {
   /* ===== Cross-Platform Double-Click & Double-Tap Detector ===== */
   var _lastTapKey = '';
   var _lastTapTime = 0;
+  function voltaCovers(target) {
+    var flat = flatMeasures(), t = flat.indexOf(target);
+    return flat.some(function(m, i) { return m.voltaText && i < t && i + (m.voltaSpan || 1) - 1 >= t; });
+  }
+  /* Drag the blue dot to the last bar the bracket should cover. */
+  function attachVoltaDrag(grip, m, start) {
+    grip.addEventListener('click', function(e) { e.stopPropagation(); });
+    grip.addEventListener('touchstart', function(e) { e.preventDefault(); }, { passive: false });
+    grip.addEventListener('pointerdown', function(e) {
+      e.preventDefault(); e.stopPropagation();
+      var span = m.voltaSpan || 1, marks = [];
+      function clear() { marks.forEach(function(r) { r.parentNode.removeChild(r); }); marks = []; }
+      function move(ev) {
+        var el = document.elementsFromPoint(ev.clientX, ev.clientY).filter(function(n) { return n.getAttribute && n.getAttribute('data-mid'); })[0];
+        if (!el) return;
+        var flat = flatMeasures();
+        var end = flat.map(function(x) { return x.id; }).indexOf(el.getAttribute('data-mid'));
+        if (end < start) return;
+        span = end - start + 1;
+        clear();
+        for (var i = start; i <= end; i++) {
+          var r = document.querySelector('[data-mid="' + flat[i].id + '"]');
+          var c = r.cloneNode(false);
+          c.removeAttribute('data-mid');
+          c.setAttribute('class', 'no-print');
+          c.setAttribute('fill', 'rgba(29,78,216,0.18)');
+          c.style.pointerEvents = 'none';
+          r.parentNode.appendChild(c); marks.push(c);
+        }
+      }
+      function up() {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+        clear();
+        if (span !== (m.voltaSpan || 1)) { m.voltaSpan = span; pushHistory(); renderAll(); }
+      }
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+    });
+  }
+
   function attachDoubleTap(el, key, onSingle, onDouble) {
     el.addEventListener('click', function(e) {
       e.stopPropagation();
@@ -1540,7 +1583,7 @@ window.onerror = function(msg, src, line) {
     var hasVolta = false, hasSec = false, hasOrg = false, hasFinger = false, hasChord = false;
     for (var i = 0; i < row.measures.length; i++) {
       var m = row.measures[i];
-      if (m.voltaText) hasVolta = true;
+      if (m.voltaText || voltaCovers(m)) hasVolta = true;
       if (m.section || m.segno || m.coda || m.annotations.length) hasSec = true;
       if (m.organetto) hasOrg = true;
       if (m.chords.length) hasChord = true;
@@ -1639,6 +1682,12 @@ window.onerror = function(msg, src, line) {
       return roof;
     }
 
+    var lastPos = 0;
+    function joinsNext(r, i, it) {
+      var n = r.measures[i + 1] && r.measures[i + 1].items[0];
+      return !!(n && n.type === 'note' && n.step === it.step && n.octave === it.octave);
+    }
+
     // First pass: notes, barlines, selection highlight, organetto bellows -> fingerings -> fermatas
     for (var bIdx = 0; bIdx < row.measures.length; bIdx++) {
       (function(m, mx, bw, idx) {
@@ -1648,7 +1697,7 @@ window.onerror = function(msg, src, line) {
         }
 
         // Strict click behavior: clicking empty staff space ONLY selects the measure!
-        var hit = sEl('rect', { x: mx, y: y1 - 14, width: bw, height: STAFF_H + 38, fill: 'transparent', style: 'cursor:pointer' }, svg);
+        var hit = sEl('rect', { 'data-mid': m.id, x: mx, y: y1 - 14, width: bw, height: STAFF_H + 38, fill: 'transparent', style: 'cursor:pointer' }, svg);
         hit.addEventListener('click', function(e) {
           e.stopPropagation();
           state.activeMeasureId = m.id;
@@ -1790,13 +1839,15 @@ window.onerror = function(msg, src, line) {
             ti++;
           }
 
-          // Tie arriving from the previous bar
+          // Tie arriving from the previous bar: one curve on the same line, a short lead-in after a line break
           var all = flatMeasures(), prevBar = all[all.indexOf(m) - 1];
           var from = prevBar && prevBar.items[prevBar.items.length - 1], to = posArr[0];
           if (from && from.tie && from.type === 'note' && to.it.type === 'note' && from.step === to.it.step && from.octave === to.it.octave) {
             var td = to.it._stemUp ? 1 : -1, ty0 = to.it._y + td * 6;
-            sEl('path', { d: 'M' + (mx + 1) + ' ' + ty0 + ' Q' + ((mx + to.x) / 2) + ' ' + (ty0 + td * 8) + ' ' + (to.x - 4) + ' ' + ty0, fill: 'none', stroke: '#111', 'stroke-width': 1.2 }, svg);
+            var x0t = idx > 0 && lastPos ? lastPos + 4 : mx + 1;
+            sEl('path', { d: 'M' + x0t + ' ' + ty0 + ' Q' + ((x0t + to.x - 4) / 2) + ' ' + (ty0 + td * 9) + ' ' + (to.x - 4) + ' ' + ty0, fill: 'none', stroke: '#111', 'stroke-width': 1.2 }, svg);
           }
+          lastPos = posArr[posArr.length - 1].x;
 
           // Ties
           for (var z = 0; z < posArr.length; z++) {
@@ -1807,7 +1858,7 @@ window.onerror = function(msg, src, line) {
             var sy = a.it._y + dir * 6;
             if (b && b.it.type === 'note' && b.it.step === a.it.step && b.it.octave === a.it.octave) {
               sEl('path', { d: 'M' + (a.x + 4) + ' ' + sy + ' Q' + ((a.x + b.x) / 2) + ' ' + (sy + dir * 9) + ' ' + (b.x - 4) + ' ' + sy, fill: 'none', stroke: '#111', 'stroke-width': 1.2 }, svg);
-            } else if (!b) {
+            } else if (!b && !joinsNext(row, idx, a.it)) {
               sEl('path', { d: 'M' + (a.x + 4) + ' ' + sy + ' Q' + ((a.x + mx + bw) / 2) + ' ' + (sy + dir * 8) + ' ' + (mx + bw + 5) + ' ' + sy, fill: 'none', stroke: '#111', 'stroke-width': 1.2 }, svg);
             }
           }
@@ -1842,28 +1893,40 @@ window.onerror = function(msg, src, line) {
       })(row.measures[bIdx], barX[bIdx], barW[bIdx], bIdx);
     }
 
-    // Second pass: VOLTA BRACKETS (auto-scooch above ALL spanned measures!)
-    for (var vi = 0; vi < row.measures.length; vi++) {
-      (function(m, mx, bw, idx) {
+    // Second pass: VOLTA BRACKETS. A bracket may continue onto following lines.
+    var flatAll = flatMeasures();
+    var rowStart = flatAll.indexOf(row.measures[0]), rowEnd = rowStart + row.measures.length - 1;
+    for (var vi = 0; vi <= rowEnd; vi++) {
+      (function(m, start) {
         if (!m.voltaText) return;
-        var span = Math.max(1, Math.min(row.measures.length - idx, m.voltaSpan || 1));
-        var endIdx = idx + span - 1;
-        var xR = barX[endIdx] + barW[endIdx] - 2;
-        var xL = mx + 2;
+        var end = Math.min(flatAll.length - 1, start + (m.voltaSpan || 1) - 1);
+        if (end < rowStart) return;
+        var a = Math.max(start, rowStart) - rowStart, z = Math.min(end, rowEnd) - rowStart;
+        var opens = start >= rowStart, closes = end <= rowEnd;
+        var xL = barX[a] + 2, xR = barX[z] + barW[z] - 2;
         var vy = getRoofY(xL, xR, y1 - 10) - 16;
         var vg = sEl('g', { style: 'cursor:pointer' }, svg);
-        var pathD = 'M' + xL + ' ' + (vy + 12) + ' L' + xL + ' ' + vy + ' L' + xR + ' ' + vy;
-        if (!m.voltaOpenRight) pathD += ' L' + xR + ' ' + (vy + 12);
+        var pathD = opens ? 'M' + xL + ' ' + (vy + 12) + ' L' + xL + ' ' + vy : 'M' + xL + ' ' + vy;
+        pathD += ' L' + xR + ' ' + vy;
+        if (closes && !m.voltaOpenRight) pathD += ' L' + xR + ' ' + (vy + 12);
         sEl('path', { d: pathD, fill: 'none', stroke: '#111', 'stroke-width': 1.25 }, vg);
-        var vt = sEl('text', { x: xL + 5, y: vy + 12, 'font-size': 11.5, 'font-weight': 700, 'font-family': 'Times New Roman, serif', fill: '#111' }, vg);
-        vt.textContent = m.voltaText;
+        if (opens) {
+          var vt = sEl('text', { x: xL + 5, y: vy + 12, 'font-size': 11.5, 'font-weight': 700, 'font-family': 'Times New Roman, serif', fill: '#111' }, vg);
+          vt.textContent = m.voltaText;
+        }
         pushBox(xL, xR, vy - 4);
         attachDoubleTap(vg, 'volta-' + m.id, function() {
           state.activeMeasureId = m.id; state.selectedNoteId = null; state.selectedChordId = null; renderAll();
         }, function() {
           openVoltaModal(m);
         });
-      })(row.measures[vi], barX[vi], barW[vi], vi);
+        if (closes) {
+          var grip = sEl('g', { class: 'no-print volta-grip', style: 'cursor:ew-resize;touch-action:none' }, svg);
+          sEl('circle', { cx: xR, cy: vy, r: 14, fill: 'transparent' }, grip);
+          sEl('circle', { cx: xR, cy: vy, r: 5.5, fill: '#1d4ed8' }, grip);
+          attachVoltaDrag(grip, m, start);
+        }
+      })(flatAll[vi], vi);
     }
 
     // Third pass: Section letters, Segno, Coda, Text annotations (top band, zero overlap!)
@@ -2119,7 +2182,7 @@ window.onerror = function(msg, src, line) {
       '<label class="modal-label">Ending Text / Number (e.g. 1., 2., 1-2, D.S. 1-2 ⊕ POI CODA)</label>' +
       '<input id="vTxt" class="modal-input" type="text" value="' + escAttr(m.voltaText || '') + '">' +
       '<div class="modal-row">' +
-      '<label>Span bars: <input id="vSpan" type="number" min="1" max="8" value="' + (m.voltaSpan || 1) + '" class="modal-input" style="width:68px;display:inline;margin:0 0 0 6px"></label>' +
+      '<label>Span bars: <input id="vSpan" type="number" min="1" max="64" value="' + (m.voltaSpan || 1) + '" class="modal-input" style="width:68px;display:inline;margin:0 0 0 6px"></label>' +
       '<label style="display:flex;align-items:center;gap:5px;font-size:13px;"><input id="vOpen" type="checkbox"' + (m.voltaOpenRight ? ' checked' : '') + '> Open right end</label>' +
       '</div>' +
       '<div class="modal-actions"><button id="vDel" class="btn-danger">Delete</button><button id="vCan">Cancel</button><button id="vOk" class="primary">Apply</button></div>',
@@ -2129,7 +2192,7 @@ window.onerror = function(msg, src, line) {
         box.querySelector('#vDel').onclick = function() { m.voltaText = ''; close(); pushHistory(); renderAll(); };
         box.querySelector('#vOk').onclick = function() {
           m.voltaText = inp.value.trim();
-          m.voltaSpan = Math.max(1, Math.min(8, parseInt(box.querySelector('#vSpan').value, 10) || 1));
+          m.voltaSpan = Math.max(1, Math.min(64, parseInt(box.querySelector('#vSpan').value, 10) || 1));
           m.voltaOpenRight = !!box.querySelector('#vOpen').checked;
           close(); pushHistory(); renderAll();
         };
@@ -2442,8 +2505,8 @@ window.onerror = function(msg, src, line) {
               xml += '      </note>\n';
             }
           }
-          if (m.voltaText) endings[bi + Math.min(row.measures.length - bi, m.voltaSpan || 1) - 1 + ':' + pi + ':' + ri] = m;
-          var ev = endings[bi + ':' + pi + ':' + ri];
+          if (m.voltaText) endings[Math.min(flatMeasures().length, mNum + (m.voltaSpan || 1) - 1)] = m;
+          var ev = endings[mNum];
           if (ev) xml += '      <barline location="right"><ending number="' + escAttr(ev.voltaText.replace(/[^0-9,]/g, '') || '1') + '" type="' + (ev.voltaOpenRight ? 'discontinue' : 'stop') + '"/></barline>\n';
           if (m.barlineEnd === 'repeat-end' || m.barlineEnd === 'repeat-both') xml += '      <barline location="right"><bar-style>light-heavy</bar-style><repeat direction="backward"/></barline>\n';
           else if (m.barlineEnd === 'double') xml += '      <barline location="right"><bar-style>light-light</bar-style></barline>\n';
@@ -2469,38 +2532,113 @@ window.onerror = function(msg, src, line) {
     while (n > 1 && !used(pages[n - 1])) n--;
     return n;
   }
-  function pageToJpeg(svg) {
-    return new Promise(function(resolve, reject) {
-      var copy = svg.cloneNode(true);
-      Array.prototype.slice.call(copy.querySelectorAll('.no-print')).forEach(function(n) { n.parentNode.removeChild(n); });
-      copy.setAttribute('xmlns', SVG_NS);
-      copy.setAttribute('width', PAGE_W * 3); copy.setAttribute('height', PAGE_H * 3);
-      var img = new Image();
-      img.onload = function() {
-        var c = document.createElement('canvas'); c.width = PAGE_W * 3; c.height = PAGE_H * 3;
-        var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
-        g.drawImage(img, 0, 0, c.width, c.height);
-        var bin = atob(c.toDataURL('image/jpeg', 0.92).split(',')[1]);
-        resolve({ data: bin, w: c.width, h: c.height });
-      };
-      img.onerror = reject;
-      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(copy));
-    });
+  /* The page is written as vector drawing commands, so the file stays small and sharp. */
+  function num(v) { return (Math.round(Number(v) * 1000) / 1000).toString(); }
+  function pdfColor(c) {
+    if (!c || c === 'none' || c === 'transparent') return null;
+    var h = c.replace('#', '');
+    if (h.length === 3) h = h.replace(/./g, '$&$&');
+    return [0, 2, 4].map(function(i) { return num(parseInt(h.substr(i, 2), 16) / 255); }).join(' ');
   }
-  function buildPdf(images) {
-    var out = '%PDF-1.4\n', offs = [], kids = [];
+  function pdfEllipse(cx, cy, rx, ry) {
+    var k = 0.5523, x = rx * k, y = ry * k;
+    function c(a) { return a.map(num).join(' ') + ' c '; }
+    return num(cx + rx) + ' ' + num(cy) + ' m ' +
+      c([cx + rx, cy + y, cx + x, cy + ry, cx, cy + ry]) + c([cx - x, cy + ry, cx - rx, cy + y, cx - rx, cy]) +
+      c([cx - rx, cy - y, cx - x, cy - ry, cx, cy - ry]) + c([cx + x, cy - ry, cx + rx, cy - y, cx + rx, cy]) + 'h ';
+  }
+  function pdfPath(d) {
+    var t = d.match(/[A-Za-z]|-?(\d+\.?\d*|\.\d+)(e-?\d+)?/g), i = 0, cmd = '', out = '', x = 0, y = 0;
+    function n() { return Number(t[i++]); }
+    while (i < t.length) {
+      if (/^[A-Za-z]$/.test(t[i])) cmd = t[i++];
+      if (cmd === 'Z') { out += 'h '; continue; }
+      if (cmd === 'M' || cmd === 'L') { x = n(); y = n(); out += num(x) + ' ' + num(y) + (cmd === 'M' ? ' m ' : ' l '); if (cmd === 'M') cmd = 'L'; }
+      else if (cmd === 'C') { var a = [n(), n(), n(), n(), n(), n()]; x = a[4]; y = a[5]; out += a.map(num).join(' ') + ' c '; }
+      else if (cmd === 'Q') {
+        var qx = n(), qy = n(), ex = n(), ey = n();
+        out += [x + 2 / 3 * (qx - x), y + 2 / 3 * (qy - y), ex + 2 / 3 * (qx - ex), ey + 2 / 3 * (qy - ey), ex, ey].map(num).join(' ') + ' c ';
+        x = ex; y = ey;
+      } else throw new Error('path ' + cmd);
+    }
+    return out;
+  }
+  function pdfTransform(str) {
+    var out = '';
+    (str.match(/\w+\([^)]*\)/g) || []).forEach(function(f) {
+      var name = f.split('(')[0], a = f.slice(name.length + 1, -1).split(/[ ,]+/).map(Number);
+      if (name === 'translate') out += '1 0 0 1 ' + num(a[0]) + ' ' + num(a[1] || 0) + ' cm ';
+      else if (name === 'scale') out += num(a[0]) + ' 0 0 ' + num(a.length > 1 ? a[1] : a[0]) + ' 0 0 cm ';
+      else if (name === 'rotate') {
+        var r = a[0] * Math.PI / 180, co = Math.cos(r), si = Math.sin(r), cx = a[1] || 0, cy = a[2] || 0;
+        out += [co, si, -si, co, cx - co * cx + si * cy, cy - si * cx - co * cy].map(num).join(' ') + ' cm ';
+      }
+    });
+    return out;
+  }
+  function pdfText(el) {
+    var size = Number(el.getAttribute('font-size')) || 12;
+    var bold = Number(el.getAttribute('font-weight')) >= 600, italic = el.getAttribute('font-style') === 'italic';
+    var sans = /Arial/.test(el.getAttribute('font-family') || '');
+    var font = sans ? 'F4' : (bold ? 'F2' : (italic ? 'F3' : 'F1'));
+    var swap = { '\u2019': '\x92', '\u2018': '\x91', '\u201C': '\x93', '\u201D': '\x94', '\u2013': '\x96', '\u2014': '\x97', '\u2026': '\x85', '\u266D': 'b', '\u266F': '#' };
+    var text = el.textContent, note = text.charAt(0) === '\u2669';
+    if (note) text = text.slice(1);
+    text = text.replace(/[^\x20-\x7E\xA0-\xFF]/g, function(c) { return swap[c] || '?'; });
+    var spacing = (el.getAttribute('letter-spacing') || '').indexOf('em') > 0 ? parseFloat(el.getAttribute('letter-spacing')) * size : 0;
+    var g = document.createElement('canvas').getContext('2d');
+    g.font = (italic ? 'italic ' : '') + (bold ? 'bold ' : '') + size + 'px ' + (sans ? 'Arial' : '"Times New Roman", Times, serif');
+    var lead = note ? size * 0.45 : 0;
+    var width = lead + g.measureText(text).width + spacing * text.length;
+    var anchor = el.getAttribute('text-anchor');
+    var x = Number(el.getAttribute('x')) - (anchor === 'middle' ? width / 2 : (anchor === 'end' ? width : 0));
+    var y = Number(el.getAttribute('y')), color = pdfColor(el.getAttribute('fill')) || '0 0 0', out = '';
+    if (note) {
+      out += color + ' rg ' + pdfEllipse(x + size * 0.14, y - size * 0.1, size * 0.14, size * 0.1) + 'f ' +
+        num(x + size * 0.25) + ' ' + num(y - size * 0.75) + ' ' + num(size * 0.06) + ' ' + num(size * 0.65) + ' re f ';
+    }
+    out += 'BT /' + font + ' ' + num(size) + ' Tf ' + num(spacing) + ' Tc ' + color + ' rg 1 0 0 -1 ' + num(x + lead) + ' ' + num(y) + ' Tm (' +
+      text.replace(/[\\()]/g, '\\$&') + ') Tj ET ';
+    return out;
+  }
+  function pdfElement(el) {
+    var tag = el.tagName, cls = el.getAttribute('class') || '';
+    if (cls.indexOf('no-print') >= 0) return '';
+    function a(n) { return Number(el.getAttribute(n)) || 0; }
+    var tr = el.getAttribute('transform');
+    var pre = tr ? 'q ' + pdfTransform(tr) : '', post = tr ? 'Q ' : '';
+    if (tag === 'svg' || tag === 'g') return pre + Array.prototype.map.call(el.children, pdfElement).join('') + post;
+    if (tag === 'text') return pre + pdfText(el) + post;
+    var fill = tag === 'line' ? null : pdfColor(el.getAttribute('fill') || '#000000');
+    var stroke = pdfColor(el.getAttribute('stroke'));
+    if (!fill && !stroke) return '';
+    var shape = '';
+    if (tag === 'line') shape = num(a('x1')) + ' ' + num(a('y1')) + ' m ' + num(a('x2')) + ' ' + num(a('y2')) + ' l ';
+    else if (tag === 'rect') shape = [a('x'), a('y'), a('width'), a('height')].map(num).join(' ') + ' re ';
+    else if (tag === 'circle') shape = pdfEllipse(a('cx'), a('cy'), a('r'), a('r'));
+    else if (tag === 'ellipse') shape = pdfEllipse(a('cx'), a('cy'), a('rx'), a('ry'));
+    else if (tag === 'path') shape = pdfPath(el.getAttribute('d'));
+    var out = pre || 'q ';
+    if (fill) out += fill + ' rg ';
+    if (stroke) out += stroke + ' RG ' + num(el.getAttribute('stroke-width') || 1) + ' w ' +
+      (el.getAttribute('stroke-linecap') === 'round' ? '1 J ' : (el.getAttribute('stroke-linecap') === 'square' ? '2 J ' : ''));
+    return out + shape + (fill && stroke ? 'B ' : (fill ? 'f ' : 'S ')) + 'Q ';
+  }
+  function buildPdf(svgs) {
+    var out = '%PDF-1.4\n', offs = [], kids = [], k = 595.28 / PAGE_W;
     function obj(n, body) { offs[n] = out.length; out += n + ' 0 obj\n' + body + '\nendobj\n'; }
-    function stream(dict, data) { return '<< ' + dict + ' /Length ' + data.length + ' >>\nstream\n' + data + '\nendstream'; }
-    images.forEach(function(im, i) {
-      var p = 3 + i * 3;
+    var fonts = ['Times-Roman', 'Times-Bold', 'Times-Italic', 'Helvetica-Bold'];
+    fonts.forEach(function(f, i) { obj(3 + i, '<< /Type /Font /Subtype /Type1 /BaseFont /' + f + ' /Encoding /WinAnsiEncoding >>'); });
+    svgs.forEach(function(svg, i) {
+      var p = 7 + i * 2;
+      var data = 'q ' + num(k) + ' 0 0 ' + num(-k) + ' 0 841.89 cm ' + pdfElement(svg) + 'Q';
       kids.push(p + ' 0 R');
-      obj(p, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /I ' + (p + 2) + ' 0 R >> >> /Contents ' + (p + 1) + ' 0 R >>');
-      obj(p + 1, stream('', 'q 595.28 0 0 841.89 0 0 cm /I Do Q'));
-      obj(p + 2, stream('/Type /XObject /Subtype /Image /Width ' + im.w + ' /Height ' + im.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode', im.data));
+      obj(p, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >> >> /Contents ' + (p + 1) + ' 0 R >>');
+      obj(p + 1, '<< /Length ' + data.length + ' >>\nstream\n' + data + '\nendstream');
     });
     obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
-    obj(2, '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + images.length + ' >>');
-    var xref = out.length, size = 3 + images.length * 3;
+    obj(2, '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + svgs.length + ' >>');
+    var xref = out.length, size = 7 + svgs.length * 2;
     out += 'xref\n0 ' + size + '\n0000000000 65535 f \n';
     for (var n = 1; n < size; n++) out += ('000000000' + offs[n]).slice(-10) + ' 00000 n \n';
     out += 'trailer\n<< /Size ' + size + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF';
@@ -2511,8 +2649,7 @@ window.onerror = function(msg, src, line) {
   function exportPdf() {
     var it = state.lang === 'it';
     var svgs = Array.prototype.slice.call(document.querySelectorAll('#pages-container svg'), 0, pagesToPrint());
-    Promise.all(svgs.map(pageToJpeg)).then(function(images) {
-      var blob = buildPdf(images);
+    new Promise(function(resolve) { resolve(buildPdf(svgs)); }).then(function(blob) {
       var name = (state.score.title || 'song').replace(/[^a-z0-9\u00C0-\u017F]+/gi, '_') + '.pdf';
       openModal('<h3>' + (it ? 'PDF pronto' : 'PDF ready') + '</h3><p>' + escAttr(name) + '</p><div class="modal-actions"><button id="pCan">' +
         (it ? 'Chiudi' : 'Close') + '</button><button id="pOk" class="primary">' + (it ? 'Salva / Condividi' : 'Save / Share') + '</button></div>', function() {
@@ -2805,7 +2942,7 @@ window.onerror = function(msg, src, line) {
     };
     document.getElementById('btnVoltaInc').onclick = function() {
       var m = getActiveMeasure(); if (!m || !m.voltaText) return;
-      m.voltaSpan = Math.min(8, (m.voltaSpan || 1) + 1); pushHistory(); renderAll();
+      m.voltaSpan = Math.min(64, (m.voltaSpan || 1) + 1); pushHistory(); renderAll();
     };
     document.getElementById('btnFermata').onclick = function() {
       var m = getActiveMeasure(); if (!m) return;
