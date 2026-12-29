@@ -1030,6 +1030,27 @@ window.onerror = function(msg, src, line) {
   var _uid = 1;
   function uid(p) { return (p || 'id') + '_' + (_uid++); }
 
+  /* Saved songs keep their IDs, but the counter restarts on every load:
+     move it past the highest saved ID and renumber any duplicates. */
+  function repairIds(score) {
+    var all = [], seen = {};
+    function walk(o) {
+      if (!o || typeof o !== 'object') return;
+      if (typeof o.id === 'string') all.push(o);
+      Object.keys(o).forEach(function(k) { walk(o[k]); });
+    }
+    walk(score);
+    all.forEach(function(o) {
+      var n = Number(o.id.split('_').pop());
+      if (n >= _uid) _uid = n + 1;
+    });
+    all.forEach(function(o) {
+      if (seen[o.id]) o.id = uid(o.id.split('_')[0]);
+      seen[o.id] = true;
+    });
+    return score;
+  }
+
   function makeMeasure() {
     return {
       id: uid('m'), items: [], chords: [], annotations: [],
@@ -1107,7 +1128,7 @@ window.onerror = function(msg, src, line) {
       var raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         var d = JSON.parse(raw);
-        if (d && d.pages && d.pages.length) return d;
+        if (d && d.pages && d.pages.length) return repairIds(d);
       }
     } catch (e) {}
     return createEmptyScore();
@@ -2490,7 +2511,7 @@ window.onerror = function(msg, src, line) {
       var f = e.target.files[0]; if (!f) return;
       var r = new FileReader();
       r.onload = function() {
-        try { var p = JSON.parse(r.result); if (p && p.pages) { state.score = p; ensureSelection(); pushHistory(); renderAll(); } }
+        try { var p = JSON.parse(r.result); if (p && p.pages) { state.score = repairIds(p); ensureSelection(); pushHistory(); renderAll(); } }
         catch (_) { toast('Invalid JSON file'); }
       };
       r.readAsText(f); e.target.value = '';
