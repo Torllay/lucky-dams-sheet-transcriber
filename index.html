@@ -1785,6 +1785,14 @@ window.onerror = function(msg, src, line) {
             ti++;
           }
 
+          // Tie arriving from the previous bar
+          var all = flatMeasures(), prevBar = all[all.indexOf(m) - 1];
+          var from = prevBar && prevBar.items[prevBar.items.length - 1], to = posArr[0];
+          if (from && from.tie && from.type === 'note' && to.it.type === 'note' && from.step === to.it.step && from.octave === to.it.octave) {
+            var td = to.it._stemUp ? 1 : -1, ty0 = to.it._y + td * 6;
+            sEl('path', { d: 'M' + (mx + 1) + ' ' + ty0 + ' Q' + ((mx + to.x) / 2) + ' ' + (ty0 + td * 8) + ' ' + (to.x - 4) + ' ' + ty0, fill: 'none', stroke: '#111', 'stroke-width': 1.2 }, svg);
+          }
+
           // Ties
           for (var z = 0; z < posArr.length; z++) {
             var a = posArr[z];
@@ -2182,6 +2190,68 @@ window.onerror = function(msg, src, line) {
   function escAttr(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 
   /* ===== Insert Item ===== */
+  function sumQ(items) {
+    var t = rat(0, 1);
+    for (var i = 0; i < items.length; i++) t = ratAdd(t, itemQ(items[i]));
+    return t;
+  }
+
+  /* A note or rest longer than the space left is split over the barline (notes are tied). */
+  function splitOverBarline(m, item, avail, cap) {
+    if (item.tuplet || ratCmp(avail, rat(0, 1)) <= 0) return false;
+    var rest = ratSub(itemQ(item), avail);
+    var head = decomposeQ(avail), tail = decomposeQ(rest);
+    if (ratCmp(sumQ(head), avail) !== 0 || ratCmp(sumQ(tail), rest) !== 0 || ratCmp(rest, cap) > 0) return false;
+    var flat = flatMeasures(), k = flat.indexOf(m);
+    if (k + 1 >= flat.length) {
+      var page = state.score.pages[state.score.pages.length - 1];
+      if (page.rows.length < 8) page.rows.push(makeRow(4));
+      else state.score.pages.push({ rows: [makeRow(4)] });
+      flat = flatMeasures();
+    }
+    var next = flat[k + 1];
+    if (next.items.length) return false;
+    var parts = head.concat(tail);
+    for (var i = 0; i < parts.length; i++) {
+      var piece = { id: uid('n'), type: item.type, duration: parts[i].duration, dot: parts[i].dot, tuplet: 0 };
+      if (item.type === 'note') {
+        piece.step = item.step; piece.octave = item.octave;
+        piece.tie = i < parts.length - 1 ? true : !!item.tie;
+        piece.accidental = i === 0 ? item.accidental : '';
+        piece.finger = i === 0 ? item.finger : '';
+        piece.organetto = i === 0 ? item.organetto : '';
+        piece.fermata = false;
+      }
+      (i < head.length ? m : next).items.push(piece);
+    }
+    state.activeMeasureId = ratCmp(rest, cap) === 0 && flat[k + 2] ? flat[k + 2].id : next.id;
+    return true;
+  }
+
+  /* Sounding pitch and tie links for every note, including ties across barlines. */
+  function analyzeNotes() {
+    var fifths = parseInt(state.score.keySig, 10) || 0;
+    var info = {}, prev = null;
+    flatMeasures().forEach(function(m) {
+      var mem = {};
+      if (!m.items.length) prev = null;
+      m.items.forEach(function(it) {
+        if (it.type !== 'note') { prev = null; return; }
+        var k = it.step + it.octave;
+        var tied = !!(prev && prev.it.tie && prev.it.step === it.step && prev.it.octave === it.octave);
+        var alt;
+        if (it.accidental) { alt = accToAlter(it.accidental); mem[k] = alt; }
+        else if (tied) alt = prev.alt;
+        else alt = mem[k] !== undefined ? mem[k] : keyAltForStep(fifths, it.step);
+        var rec = { it: it, alt: alt, tieStart: false, tieStop: tied };
+        if (tied) prev.tieStart = true;
+        info[it.id] = rec;
+        prev = rec;
+      });
+    });
+    return info;
+  }
+
   function insertItem(item) {
     var m = getActiveMeasure(); if (!m) return;
     var cap = barCapQ(state.score.timeSig);
@@ -2189,7 +2259,8 @@ window.onerror = function(msg, src, line) {
     for (var i = 0; i < m.items.length; i++) used = ratAdd(used, itemQ(m.items[i]));
     var after = ratAdd(used, itemQ(item));
     if (ratCmp(after, cap) > 0) {
-      toast(UI[state.lang].barFull(ratFmt(ratSub(cap, used))));
+      if (splitOverBarline(m, item, ratSub(cap, used), cap)) { state.selectedNoteId = null; pushHistory(); renderAll(); }
+      else toast(UI[state.lang].barFull(ratFmt(ratSub(cap, used))));
       return;
     }
     m.items.push(item);
@@ -2220,30 +2291,31 @@ window.onerror = function(msg, src, line) {
       state.playing = true;
       document.getElementById('btnPlay').textContent = UI[state.lang].btnStop;
       var secQ = 60 / (state.score.bpm || 120);
-      var fifths = parseInt(state.score.keySig, 10) || 0;
+      var info = analyzeNotes(), held = null;
       var cap = ratVal(barCapQ(state.score.timeSig));
       var flat = flatMeasures();
       var off = 0.08, t0 = ctx.currentTime;
       for (var mi = 0; mi < flat.length; mi++) {
         var m = flat[mi];
         if (!m.items.length) { off += cap * secQ; continue; }
-        var mem = {};
         for (var ni = 0; ni < m.items.length; ni++) {
           var it = m.items[ni], ds = ratVal(itemQ(it)) * secQ;
           if (it.type === 'note') {
-            var k = it.step + it.octave;
-            var alt = mem[k] !== undefined ? mem[k] : keyAltForStep(fifths, it.step);
-            if (it.accidental) { alt = accToAlter(it.accidental); mem[k] = alt; }
-            var midi = (it.octave + 1) * 12 + STEP_SEMI[it.step] + alt;
+            var rec = info[it.id];
+            if (!held) held = { at: off, len: 0 };
+            held.len += ds;
+            if (rec.tieStart) { off += ds; continue; }
+            var start = held.at, len = held.len; held = null;
+            var midi = (it.octave + 1) * 12 + STEP_SEMI[it.step] + rec.alt;
             var freq = 440 * Math.pow(2, (midi - 69) / 12);
             var o1 = ctx.createOscillator(), g = ctx.createGain();
-            o1.type = 'sawtooth'; o1.frequency.setValueAtTime(freq, t0 + off);
-            var filt = ctx.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.setValueAtTime(1050, t0 + off);
-            g.gain.setValueAtTime(0.0001, t0 + off);
-            g.gain.linearRampToValueAtTime(0.11, t0 + off + 0.02);
-            g.gain.exponentialRampToValueAtTime(0.0008, t0 + off + Math.max(0.07, ds * 0.94));
+            o1.type = 'sawtooth'; o1.frequency.setValueAtTime(freq, t0 + start);
+            var filt = ctx.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.setValueAtTime(1050, t0 + start);
+            g.gain.setValueAtTime(0.0001, t0 + start);
+            g.gain.linearRampToValueAtTime(0.11, t0 + start + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.0008, t0 + start + Math.max(0.07, len * 0.94));
             o1.connect(filt); filt.connect(g); g.connect(ctx.destination);
-            o1.start(t0 + off); o1.stop(t0 + off + ds + 0.04);
+            o1.start(t0 + start); o1.stop(t0 + start + len + 0.04);
           }
           off += ds;
         }
@@ -2263,6 +2335,7 @@ window.onerror = function(msg, src, line) {
       '  <work><work-title>' + escAttr(s.title || 'Untitled') + '</work-title></work>\n' +
       '  <identification><creator type="composer">' + escAttr(s.composer || '') + '</creator><encoding><software>LuckyDam\'s Music Writer</software></encoding></identification>\n' +
       '  <part-list><score-part id="P1"><part-name>Organetto</part-name></score-part></part-list>\n  <part id="P1">\n';
+    var info = analyzeNotes(), endings = {};
     var mNum = 1;
     for (var pi = 0; pi < s.pages.length; pi++) {
       for (var ri = 0; ri < s.pages[pi].rows.length; ri++) {
@@ -2287,7 +2360,7 @@ window.onerror = function(msg, src, line) {
             var hm = m.chords[ci].text.match(/^([A-G])([#b]?)(.*)$/);
             if (hm) {
               var ha = hm[2] === '#' ? 1 : (hm[2] === 'b' ? -1 : 0);
-              var hk = (hm[3] === '-' || hm[3] === 'm') ? 'minor' : (hm[3] === '7' ? 'dominant' : (hm[3] === 'maj7' ? 'major-seventh' : (hm[3] === 'm7' || hm[3] === '-7' ? 'minor-seventh' : 'major')));
+              var hk = (hm[3] === '-' || hm[3] === 'm') ? 'minor' : (hm[3] === '7' ? 'dominant' : (hm[3] === 'maj7' ? 'major-seventh' : (hm[3] === 'm7' || hm[3] === '-7' ? 'minor-seventh' : (hm[3] === 'dim' ? 'diminished' : 'major'))));
               xml += '      <harmony><root><root-step>' + hm[1] + '</root-step>' + (ha ? '<root-alter>' + ha + '</root-alter>' : '') + '</root><kind>' + hk + '</kind></harmony>\n';
             }
           }
@@ -2299,19 +2372,23 @@ window.onerror = function(msg, src, line) {
               xml += '      <note>\n';
               if (it.type === 'rest') xml += '        <rest/>\n';
               else {
-                var alt = it.accidental ? accToAlter(it.accidental) : keyAltForStep(fifths, it.step);
+                var alt = info[it.id].alt;
                 xml += '        <pitch><step>' + it.step + '</step>' + (alt ? '<alter>' + alt + '</alter>' : '') + '<octave>' + it.octave + '</octave></pitch>\n';
               }
-              xml += '        <duration>' + itemDiv(it) + '</duration><type>' + DUR_XML_TYPE[it.duration] + '</type>\n';
+              var rec = info[it.id] || {};
+              xml += '        <duration>' + itemDiv(it) + '</duration>\n';
+              if (rec.tieStop) xml += '        <tie type="stop"/>\n';
+              if (rec.tieStart) xml += '        <tie type="start"/>\n';
+              xml += '        <type>' + DUR_XML_TYPE[it.duration] + '</type>\n';
               if (it.dot) xml += '        <dot/>\n';
-              if (it.accidental) xml += '        <accidental>' + it.accidental + '</accidental>\n';
+              if (it.accidental) xml += '        <accidental>' + (it.accidental === 'double-flat' ? 'flat-flat' : it.accidental) + '</accidental>\n';
               if (it.tuplet === 3) xml += '        <time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>\n';
               if (it.tuplet === 6) xml += '        <time-modification><actual-notes>6</actual-notes><normal-notes>4</normal-notes></time-modification>\n';
               if (it.tuplet === 9) xml += '        <time-modification><actual-notes>9</actual-notes><normal-notes>8</normal-notes></time-modification>\n';
-              if (it.tie) xml += '        <tie type="start"/>\n';
-              if (it.fermata || it.finger || it.tie) {
+              if (it.fermata || it.finger || rec.tieStart || rec.tieStop) {
                 xml += '        <notations>';
-                if (it.tie) xml += '<tied type="start"/>';
+                if (rec.tieStop) xml += '<tied type="stop"/>';
+                if (rec.tieStart) xml += '<tied type="start"/>';
                 if (it.fermata) xml += '<fermata type="upright"/>';
                 if (it.finger) xml += '<technical><fingering>' + it.finger + '</fingering></technical>';
                 xml += '</notations>\n';
@@ -2319,6 +2396,9 @@ window.onerror = function(msg, src, line) {
               xml += '      </note>\n';
             }
           }
+          if (m.voltaText) endings[bi + Math.min(row.measures.length - bi, m.voltaSpan || 1) - 1 + ':' + pi + ':' + ri] = m;
+          var ev = endings[bi + ':' + pi + ':' + ri];
+          if (ev) xml += '      <barline location="right"><ending number="' + escAttr(ev.voltaText.replace(/[^0-9,]/g, '') || '1') + '" type="' + (ev.voltaOpenRight ? 'discontinue' : 'stop') + '"/></barline>\n';
           if (m.barlineEnd === 'repeat-end' || m.barlineEnd === 'repeat-both') xml += '      <barline location="right"><bar-style>light-heavy</bar-style><repeat direction="backward"/></barline>\n';
           else if (m.barlineEnd === 'double') xml += '      <barline location="right"><bar-style>light-light</bar-style></barline>\n';
           else if (m.barlineEnd === 'final') xml += '      <barline location="right"><bar-style>light-heavy</bar-style></barline>\n';
@@ -2349,6 +2429,8 @@ window.onerror = function(msg, src, line) {
 
   /* ===== UI Sync & Language ===== */
   function syncUIState() {
+    document.getElementById('keySigSelect').value = String(state.score.keySig || 0);
+    document.getElementById('timeSigSelect').value = state.score.timeSig;
     var dbs = document.querySelectorAll('.dur-btn');
     for (var i = 0; i < dbs.length; i++) dbs[i].classList.toggle('active', dbs[i].getAttribute('data-dur') === state.duration);
     document.getElementById('btnRest').innerHTML = restIconSvg(state.duration);
@@ -2685,21 +2767,18 @@ window.onerror = function(msg, src, line) {
       else insertItem({ id: uid('n'), type: 'rest', duration: state.duration, dot: state.dot, tuplet: state.tuplet });
     };
     document.getElementById('btnDot').onclick = function() {
-      state.dot = !state.dot;
       var m = getActiveMeasure(), sel = m && m.items.find(function(x) { return x.id === state.selectedNoteId; });
-      if (sel) { sel.dot = !sel.dot; pushHistory(); renderAll(); } else syncUIState();
+      if (sel) { sel.dot = !sel.dot; pushHistory(); renderAll(); } else { state.dot = !state.dot; syncUIState(); }
     };
     document.getElementById('btnTie').onclick = function() {
-      state.tie = !state.tie;
       var m = getActiveMeasure(), sel = m && m.items.find(function(x) { return x.id === state.selectedNoteId; });
-      if (sel && sel.type === 'note') { sel.tie = !sel.tie; pushHistory(); renderAll(); } else syncUIState();
+      if (sel && sel.type === 'note') { sel.tie = !sel.tie; pushHistory(); renderAll(); } else { state.tie = !state.tie; syncUIState(); }
     };
     var tups = document.querySelectorAll('[data-tuplet]');
     for (var tp = 0; tp < tups.length; tp++) tups[tp].onclick = function() {
       var v = Number(this.getAttribute('data-tuplet'));
-      state.tuplet = state.tuplet === v ? 0 : v;
       var m = getActiveMeasure(), sel = m && m.items.find(function(x) { return x.id === state.selectedNoteId; });
-      if (sel) { sel.tuplet = state.tuplet; pushHistory(); renderAll(); } else syncUIState();
+      if (sel) { sel.tuplet = sel.tuplet === v ? 0 : v; pushHistory(); renderAll(); } else { state.tuplet = state.tuplet === v ? 0 : v; syncUIState(); }
     };
     var octs = document.querySelectorAll('.oct-btn');
     for (var oc = 0; oc < octs.length; oc++) octs[oc].onclick = function() {
